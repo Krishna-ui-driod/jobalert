@@ -1,8 +1,10 @@
 'use client'
 export const dynamic = 'force-dynamic'
 import { useEffect, useState, useCallback } from 'react'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
-import { FileText, Bell, Users, TrendingUp, Clock, CheckCircle, RefreshCw } from 'lucide-react'
+import { FileText, Bell, Users, TrendingUp, Clock, CheckCircle, RefreshCw, Trash2 } from 'lucide-react'
+import { formatIndianDate, formatIndianNumber } from '@/lib/formatters'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -58,6 +60,8 @@ export default function DashboardPage() {
   const [refreshing, setRefreshing] = useState(false)
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date())
 
+  const [deletionLogs, setDeletionLogs] = useState<any[]>([])
+
   const fetchAll = useCallback(async (showRefreshing = false) => {
     if (showRefreshing) setRefreshing(true)
     else setLoading(true)
@@ -69,7 +73,7 @@ export default function DashboardPage() {
     const [
       activeExamsRes, totalExamsRes, weekNotifsRes,
       totalSubsRes, closingSoonRes, resultDeclaredRes,
-      notifsRes, examsRes,
+      notifsRes, examsRes, deletionLogsRes,
     ] = await Promise.all([
       // Active Exams: count 'active' AND 'upcoming' — both mean the exam is live
       supabase.from('exams')
@@ -112,6 +116,12 @@ export default function DashboardPage() {
         .select('id, title, status, application_end, categories(name)')
         .order('created_at', { ascending: false })
         .limit(5),
+
+      // Auto-deleted post logs
+      supabase.from('deletion_logs')
+        .select('*')
+        .order('deleted_at', { ascending: false })
+        .limit(5),
     ])
 
     setStats({
@@ -132,6 +142,7 @@ export default function DashboardPage() {
     })
     setNotifications(uniqueNotifs)
     setExams(examsRes.data ?? [])
+    setDeletionLogs(deletionLogsRes?.data ?? [])
     setLastRefreshed(new Date())
     setLoading(false)
     setRefreshing(false)
@@ -184,7 +195,7 @@ export default function DashboardPage() {
           <h1 className="text-[#0F1C30] font-bold text-xl sm:text-2xl">Dashboard</h1>
           <p className="text-[#5B6880] text-xs sm:text-sm mt-1">
             Overview of JobAlert —{' '}
-            {new Date().toLocaleDateString('en-IN', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
+            {formatIndianDate(new Date())}
           </p>
         </div>
         <button
@@ -208,19 +219,49 @@ export default function DashboardPage() {
               </div>
               <div>
                 <p className="text-[#5B6880] text-xs font-medium">{label}</p>
-                <p className="text-[#0F1C30] font-bold text-xl sm:text-2xl mt-0.5">{value.toLocaleString('en-IN')}</p>
+                <p className="text-[#0F1C30] font-bold text-xl sm:text-2xl mt-0.5">{formatIndianNumber(value)}</p>
               </div>
             </div>
           ))
         }
       </div>
 
+      {/* Auto-deleted job posts notification banner */}
+      {deletionLogs.length > 0 && (
+        <div className="mb-6 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 rounded-2xl p-4 sm:p-5 shadow-xs">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Trash2 size={16} className="text-amber-700" />
+              <h3 className="font-bold text-sm text-amber-950">Auto-Deleted Job Posts (+10 Days Post Deadline)</h3>
+            </div>
+            <span className="text-[11px] font-bold bg-amber-200/60 text-amber-900 px-2.5 py-0.5 rounded-full">
+              {deletionLogs.length} recent
+            </span>
+          </div>
+          <div className="space-y-2">
+            {deletionLogs.map((log) => (
+              <div key={log.id} className="bg-white/90 border border-amber-100 rounded-xl p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-xs">
+                <div>
+                  <p className="font-bold text-[#0F1C30]">{log.exam_title}</p>
+                  <p className="text-[#5B6880] text-[11px] mt-0.5">
+                    ℹ️ Post was automatically deleted 10 days after last date ({log.application_end || 'N/A'})
+                  </p>
+                </div>
+                <span className="text-[10px] font-medium text-amber-700 whitespace-nowrap bg-amber-50 px-2 py-1 rounded-md border border-amber-200/50">
+                  Deleted {formatIndianDate(log.deleted_at)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         {/* Recent Notifications */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-50">
             <h2 className="font-bold text-[#0F1C30] text-sm">Recent Notifications</h2>
-            <a href="/admin/notifications" className="text-[#FF7A00] text-xs font-semibold hover:underline">View all →</a>
+            <Link href="/admin/exams" className="text-[#FF7A00] text-xs font-semibold hover:underline">View all →</Link>
           </div>
           <div className="divide-y divide-gray-50">
             {loading ? (
@@ -244,7 +285,7 @@ export default function DashboardPage() {
                   <div className="min-w-0">
                     <p className="text-[#0F1C30] text-sm font-medium truncate">{n.title}</p>
                     <p className="text-[#5B6880] text-xs mt-0.5">
-                      {n.exams?.title ?? '—'} · {new Date(n.published_at).toLocaleDateString('en-IN')}
+                      {n.exams?.title ?? '—'} · {formatIndianDate(n.published_at)}
                     </p>
                   </div>
                 </div>
@@ -257,7 +298,7 @@ export default function DashboardPage() {
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-50">
             <h2 className="font-bold text-[#0F1C30] text-sm">Recent Exams</h2>
-            <a href="/admin/exams" className="text-[#FF7A00] text-xs font-semibold hover:underline">View all →</a>
+            <Link href="/admin/exams" className="text-[#FF7A00] text-xs font-semibold hover:underline">View all →</Link>
           </div>
           <div className="divide-y divide-gray-50">
             {loading ? (

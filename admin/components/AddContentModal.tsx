@@ -5,7 +5,9 @@ import { Category, State, ExamStatus, JobTag } from '@/lib/types'
 import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
 import { Search, Send, FileText, Bell, X, Plus, Trash2, Link, AlertTriangle } from 'lucide-react'
-import { detectMalformedTable } from '@/lib/utils'
+import { detectMalformedTable, calculateAutoDeleteDate, computeExamStatus, ensureValidMarkdownTable } from '@/lib/utils'
+import { formatToIsoDate } from '@/lib/formatters'
+import PdfAiExtractor, { ExtractedPdfData } from '@/components/exams/PdfAiExtractor'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -172,11 +174,130 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
   }
 
   // ── Exam form helpers ──
-  const setExamField = (field: string, value: string | boolean) =>
-    setExamForm(f => ({ ...f, [field]: value }))
+  const setExamField = (field: string, value: any) =>
+    setExamForm(f => {
+      const updated = { ...f, [field]: value }
+      if (field === 'application_end' && typeof value === 'string') {
+        const computedDeleteDate = calculateAutoDeleteDate(value, 10)
+        if (computedDeleteDate) {
+          updated.auto_delete_at = computedDeleteDate
+        }
+        updated.status = computeExamStatus(updated.application_start, value, updated.status)
+      }
+      if (field === 'application_start' && typeof value === 'string') {
+        updated.status = computeExamStatus(value, updated.application_end, updated.status)
+      }
+      return updated
+    })
 
   const handleExamTitleChange = (v: string) =>
     setExamForm(f => ({ ...f, title: v, slug: slugify(v) }))
+
+  const handleAiExtract = (extracted: ExtractedPdfData, file: File) => {
+    setPdfFile(file)
+
+    const details = extracted.details || {}
+    let formattedDescription = ''
+
+    if (details.overview) {
+      formattedDescription += `## Overview\n${details.overview}\n\n`
+    }
+
+    const keyHighlights: string[] = []
+    if (extracted.department) keyHighlights.push(`**Department / Conducting Body:** ${extracted.department}`)
+    if (extracted.qualification) keyHighlights.push(`**Educational Qualification:** ${extracted.qualification}`)
+    if (extracted.age_limit) keyHighlights.push(`**Age Limit:** ${extracted.age_limit}`)
+    if (extracted.total_posts) keyHighlights.push(`**Total Vacancies:** ${extracted.total_posts}`)
+    if (extracted.application_start) keyHighlights.push(`**Application Start Date:** ${extracted.application_start}`)
+    if (extracted.application_end) keyHighlights.push(`**Application End Date:** ${extracted.application_end}`)
+    if (extracted.exam_date) keyHighlights.push(`**Exam Date / Schedule:** ${extracted.exam_date}`)
+
+    if (keyHighlights.length > 0) {
+      formattedDescription += `### Key Highlights\n${keyHighlights.join('\n')}\n\n`
+    }
+
+    if (details.vacancy_details) {
+      formattedDescription += `## Vacancy Details & Post Breakdown\n${ensureValidMarkdownTable(details.vacancy_details)}\n\n`
+    }
+    if (details.eligibility) {
+      formattedDescription += `## Eligibility & Criteria\n${ensureValidMarkdownTable(details.eligibility)}\n\n`
+    }
+    if (details.selection_process) {
+      formattedDescription += `## Selection Process\n${ensureValidMarkdownTable(details.selection_process)}\n\n`
+    }
+    if (details.application_fee) {
+      formattedDescription += `## Application Fee\n${ensureValidMarkdownTable(details.application_fee)}\n\n`
+    }
+    if (details.stipend_benefits) {
+      formattedDescription += `## Pay Scale & Benefits\n${ensureValidMarkdownTable(details.stipend_benefits)}\n\n`
+    }
+    if (details.how_to_apply) {
+      formattedDescription += `## How to Apply\n${details.how_to_apply}\n\n`
+    }
+    if (details.important_dates_note) {
+      formattedDescription += `## Important Dates & Timelines\n${ensureValidMarkdownTable(details.important_dates_note)}\n\n`
+    }
+
+    const titleVal = extracted.title || examForm.title
+    const appStartVal = formatToIsoDate(extracted.application_start) || examForm.application_start
+    const appEndVal = formatToIsoDate(extracted.application_end) || examForm.application_end
+    const isAllIndia = extracted.is_all_india ?? examForm.is_all_india
+
+    const autoDeleteVal = calculateAutoDeleteDate(appEndVal, 10) || examForm.auto_delete_at
+    const autoStatus = computeExamStatus(appStartVal, appEndVal, null)
+
+    setExamForm(prev => ({
+      ...prev,
+      title: titleVal,
+      slug: slugify(titleVal),
+      application_start: appStartVal,
+      application_end: appEndVal,
+      auto_delete_at: autoDeleteVal,
+      status: autoStatus,
+      description: formattedDescription.trim() || prev.description,
+      is_all_india: isAllIndia,
+    }))
+
+    if (extracted.application_end) {
+      setNotAnnouncedAppEnd(false)
+    }
+
+    if (extracted.official_link) {
+      setExamLinks(prev => {
+        if (prev.some(l => l.url === extracted.official_link)) return prev
+        return [{ label: 'Official Website / Apply Link', url: extracted.official_link! }, ...prev]
+      })
+    }
+
+    // Auto-fill suggested tags as tag pills
+    if (extracted.suggested_tags && extracted.suggested_tags.length > 0) {
+      const existingNames = postTags.map(t => t.name.toLowerCase())
+      const newTags = extracted.suggested_tags
+        .filter(tag => tag && !existingNames.includes(tag.toLowerCase()))
+        .map((tag, i) => ({
+          name: tag,
+          color: COLOR_PRESETS[(postTags.length + i) % COLOR_PRESETS.length],
+        }))
+      if (newTags.length > 0) {
+        setPostTags(prev => [...prev, ...newTags])
+      }
+    }
+
+    // Auto-fill applicable states (match by name)
+    if (!isAllIndia && extracted.applicable_states && extracted.applicable_states.length > 0) {
+      const matchedStateIds = states
+        .filter(s => extracted.applicable_states!.some(
+          as => s.name.toLowerCase() === as.toLowerCase() || s.code.toLowerCase() === as.toLowerCase()
+        ))
+        .map(s => s.id)
+      if (matchedStateIds.length > 0) {
+        setSelectedStates(prev => {
+          const combined = new Set([...prev, ...matchedStateIds])
+          return Array.from(combined)
+        })
+      }
+    }
+  }
 
   const toggleState = (id: string) =>
     setSelectedStates(prev => prev.includes(id) ? prev.filter(s => s !== id) : [...prev, id])
@@ -194,26 +315,45 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
 
     try {
       if (contentType === 'new_exam') {
-        const payload = {
-          ...examForm,
-          description: (examForm.description ?? '').replace(/\\n/g, '\n').replace(/\r\n/g, '\n'),
+        const appStartIso = formatToIsoDate(examForm.application_start)
+        const appEndIso = notAnnouncedAppEnd ? null : formatToIsoDate(examForm.application_end)
+        const autoDeleteIso = formatToIsoDate(examForm.auto_delete_at) || (appEndIso ? calculateAutoDeleteDate(appEndIso, 10) : null)
+        const examDateIso = formatToIsoDate(examForm.exam_date)
+
+        // Build payload with only columns that exist in the DB schema
+        const payload: Record<string, any> = {
+          title: examForm.title,
+          slug: examForm.slug,
+          category_id: examForm.category_id || null,
+          description: (examForm.description ?? '').replace(/\\n/g, '\n').replace(/\r\n/g, '\n') || null,
+          status: examForm.status,
+          application_end: appEndIso,
+          auto_delete_at: autoDeleteIso,
+          // These are set to null — AI-extracted fields saved in description instead
           department: null,
           qualification: null,
           age_limit: null,
-          vacancy_count: null,
           official_link: null,
-          details: null,
-          category_id: examForm.category_id || null,
-          exam_date: null,
-          application_start: null,
-          application_end: notAnnouncedAppEnd ? null : (examForm.application_end || null),
-          auto_delete_at: examForm.auto_delete_at || null,
+          exam_date: examDateIso,
+          application_start: appStartIso,
         }
 
-        const { data, error: insertErr } = await supabase.from('exams').insert(payload).select().single()
-        if (insertErr) throw insertErr
+        // Only add is_all_india if the column exists (added by migration 20260808000000_add_is_all_india.sql)
+        // To enable: run that migration in your Supabase SQL Editor first
+        payload.is_all_india = examForm.is_all_india ?? false
 
-        const examId = data.id
+        let insertRes = await supabase.from('exams').insert(payload).select('id').single()
+        if (insertRes.error && (insertRes.error.message?.includes('is_all_india') || insertRes.error.code === '42703')) {
+          console.warn('[JobAlert] is_all_india column missing in DB, falling back without it')
+          delete payload.is_all_india
+          insertRes = await supabase.from('exams').insert(payload).select('id').single()
+        }
+
+        if (insertRes.error) {
+          throw insertRes.error
+        }
+
+        const examId = insertRes.data.id
 
         // Sync states
         if (!examForm.is_all_india && selectedStates.length > 0) {
@@ -358,6 +498,8 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
             {/* ── Exam form fields ── */}
             {isExamFlow && (
               <>
+                <PdfAiExtractor onExtract={handleAiExtract} disabled={loading} />
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Field label="Title" required>
                     <input className={INPUT_CLS} value={examForm.title} onChange={e => handleExamTitleChange(e.target.value)} required />
@@ -365,10 +507,26 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
                   <Field label="Slug" required>
                     <input className={INPUT_CLS} value={examForm.slug} onChange={e => setExamField('slug', e.target.value)} required placeholder="ssc-cgl-2026" />
                   </Field>
+                  <Field label="Category">
+                    <select className={INPUT_CLS} value={examForm.category_id} onChange={e => setExamField('category_id', e.target.value)}>
+                      <option value="">Select Category (Optional)</option>
+                      {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  </Field>
                   <Field label="Status" required>
                     <select className={INPUT_CLS} value={examForm.status} onChange={e => setExamField('status', e.target.value)}>
-                      {STATUSES.map(s => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}
+                      {STATUSES.map(s => <option key={s} value={s}>{s === 'active' ? 'Open' : s.replace('_', ' ')}</option>)}
                     </select>
+                  </Field>
+                  <Field label="Application Start Date">
+                    <input
+                      type="text"
+                      className={INPUT_CLS}
+                      value={examForm.application_start}
+                      onChange={e => setExamField('application_start', e.target.value)}
+                      placeholder="e.g. 2026-08-10 or 10 Aug 2026"
+                    />
+                    <p className="text-[11px] text-[#5B6880] mt-1">Status auto-transitions from Upcoming to Active on this date</p>
                   </Field>
                   <Field label="Application End (Last Date)">
                     <input
@@ -377,7 +535,7 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
                       value={examForm.application_end}
                       onChange={e => setExamField('application_end', e.target.value)}
                       disabled={notAnnouncedAppEnd}
-                      placeholder="e.g. 25-08-2026 or 25 Aug 2026"
+                      placeholder="e.g. 2026-08-25 or 25 Aug 2026"
                     />
                     <label className="flex items-center gap-2 mt-1.5 cursor-pointer text-xs text-[#5B6880]">
                       <input
@@ -393,15 +551,15 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
                     </label>
                   </Field>
                   {/* Auto Delete Date */}
-                  <Field label="Auto Delete Date">
+                  <Field label="Auto Delete Date (10 Days Post Deadline)">
                     <input
                       type="text"
                       className={INPUT_CLS}
                       value={examForm.auto_delete_at}
                       onChange={e => setExamField('auto_delete_at', e.target.value)}
-                      placeholder="e.g. 2026-08-30 or 30 Aug 2026"
+                      placeholder="e.g. 2026-09-04 or 04 Sep 2026"
                     />
-                    <p className="text-xs text-[#5B6880] mt-1">Optional — post will be automatically deleted on this date</p>
+                    <p className="text-[11px] text-[#5B6880] mt-1">Auto-calculated: 10 days after last date. Post is automatically deleted on this date.</p>
                   </Field>
                 </div>
 
@@ -629,7 +787,8 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
                               <button
                                 key={ex.id}
                                 type="button"
-                                onMouseDown={() => { setSelectedExam(ex); setExamSearch(''); setShowExamDropdown(false) }}
+                                onClick={() => { setSelectedExam(ex); setExamSearch(''); setShowExamDropdown(false) }}
+                                onPointerDown={(evt) => { evt.preventDefault(); setSelectedExam(ex); setExamSearch(''); setShowExamDropdown(false) }}
                                 className="w-full text-left px-4 py-2.5 text-sm text-[#0F1C30] hover:bg-[#EEF2F8] transition-colors border-b border-gray-50 last:border-0"
                               >
                                 {ex.title}
@@ -678,7 +837,7 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
                 <Field label="PDF Attachment" hint="Optional — attach an official PDF document">
                   <input
                     type="file"
-                    accept=".pdf,.doc,.docx"
+                    accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.txt,.rtf,image/*"
                     onChange={e => setPdfFile(e.target.files?.[0] ?? null)}
                     className="w-full text-sm text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#EEF2F8] file:text-[#1A3C6E] hover:file:bg-[#1A3C6E] hover:file:text-white transition-all"
                   />

@@ -147,7 +147,8 @@ export default function NotificationForm({ notification, onSuccess, onCancel }: 
                     <button
                       key={e.id}
                       type="button"
-                      onMouseDown={() => { setSelectedExam(e); setExamSearch(''); setShowDropdown(false) }}
+                      onClick={() => { setSelectedExam(e); setExamSearch(''); setShowDropdown(false) }}
+                      onPointerDown={(evt) => { evt.preventDefault(); setSelectedExam(e); setExamSearch(''); setShowDropdown(false) }}
                       className="w-full text-left px-4 py-2.5 text-sm text-[#0F1C30] hover:bg-[#EEF2F8] transition-colors border-b border-gray-50 last:border-0"
                     >
                       {e.title}
@@ -226,7 +227,7 @@ export default function NotificationForm({ notification, onSuccess, onCancel }: 
         </label>
         <input
           type="file"
-          accept=".pdf,.doc,.docx"
+          accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.txt,.rtf,image/*"
           onChange={e => setPdfFile(e.target.files?.[0] ?? null)}
           className="w-full text-sm text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#EEF2F8] file:text-[#1A3C6E] hover:file:bg-[#1A3C6E] hover:file:text-white transition-all"
         />

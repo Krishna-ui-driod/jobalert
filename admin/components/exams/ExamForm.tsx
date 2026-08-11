@@ -4,7 +4,9 @@ import { createClient } from '@/lib/supabase/client'
 import { Exam, Category, State, ExamStatus } from '@/lib/types'
 import Button from '@/components/ui/Button'
 import { Plus, Trash2, Link, AlertTriangle, X } from 'lucide-react'
-import { detectMalformedTable } from '@/lib/utils'
+import { detectMalformedTable, calculateAutoDeleteDate, computeExamStatus, ensureValidMarkdownTable } from '@/lib/utils'
+import { formatToIsoDate } from '@/lib/formatters'
+import PdfAiExtractor, { ExtractedPdfData } from '@/components/exams/PdfAiExtractor'
 
 interface ExamFormProps {
   exam: Exam | null
@@ -33,8 +35,9 @@ function Field({ label, required, children }: { label: string; required?: boolea
 
 const INPUT_CLS = "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-[#0F1C30] outline-none focus:border-[#1A3C6E] focus:ring-2 focus:ring-[#1A3C6E]/10 transition-all"
 
-export default function ExamForm({ exam, categories, onSuccess, onCancel }: ExamFormProps) {
+export default function ExamForm({ exam, categories: initialCategories = [], onSuccess, onCancel }: ExamFormProps) {
   const supabase = createClient()
+  const [categories, setCategories] = useState<Category[]>(initialCategories)
   const [states, setStates] = useState<State[]>([])
   const [selectedStates, setSelectedStates] = useState<string[]>([])
   
@@ -58,6 +61,7 @@ export default function ExamForm({ exam, categories, onSuccess, onCancel }: Exam
     slug: exam?.slug ?? '',
     category_id: exam?.category_id ?? '',
     description: exam?.description ?? '',
+    application_start: exam?.application_start ?? '',
     application_end: exam?.application_end ?? '',
     auto_delete_at: exam?.auto_delete_at ?? '',
     status: exam?.status ?? 'upcoming' as ExamStatus,
@@ -67,6 +71,9 @@ export default function ExamForm({ exam, categories, onSuccess, onCancel }: Exam
 
   useEffect(() => {
     supabase.from('states').select('*').order('name').then(({ data }) => setStates(data ?? []))
+    if (!initialCategories || initialCategories.length === 0) {
+      supabase.from('categories').select('*').order('name').then(({ data }) => setCategories(data ?? []))
+    }
     if (exam) {
       supabase.from('exam_states').select('state_id').eq('exam_id', exam.id)
         .then(({ data }) => setSelectedStates(data?.map(r => r.state_id) ?? []))
@@ -80,8 +87,21 @@ export default function ExamForm({ exam, categories, onSuccess, onCancel }: Exam
     }
   }, [exam?.id])
 
-  const set = (field: string, value: string | boolean) =>
-    setForm(f => ({ ...f, [field]: value }))
+  const set = (field: string, value: any) =>
+    setForm(f => {
+      const updated = { ...f, [field]: value }
+      if (field === 'application_end' && typeof value === 'string') {
+        const computedDeleteDate = calculateAutoDeleteDate(value, 10)
+        if (computedDeleteDate) {
+          updated.auto_delete_at = computedDeleteDate
+        }
+        updated.status = computeExamStatus(updated.application_start, value, updated.status)
+      }
+      if (field === 'application_start' && typeof value === 'string') {
+        updated.status = computeExamStatus(value, updated.application_end, updated.status)
+      }
+      return updated
+    })
 
   const handleTitleChange = (v: string) => {
     setForm(f => ({ ...f, title: v, slug: exam ? f.slug : slugify(v) }))
@@ -108,12 +128,123 @@ export default function ExamForm({ exam, categories, onSuccess, onCancel }: Exam
     setPostTags(prev => prev.filter((_, i) => i !== index))
   }
 
+  const handleAiExtract = (extracted: ExtractedPdfData, file: File) => {
+    setPdfFile(file)
+
+    const details = extracted.details || {}
+    let formattedDescription = ''
+
+    if (details.overview) {
+      formattedDescription += `## Overview\n${details.overview}\n\n`
+    }
+
+    const keyHighlights: string[] = []
+    if (extracted.department) keyHighlights.push(`**Department / Conducting Body:** ${extracted.department}`)
+    if (extracted.qualification) keyHighlights.push(`**Educational Qualification:** ${extracted.qualification}`)
+    if (extracted.age_limit) keyHighlights.push(`**Age Limit:** ${extracted.age_limit}`)
+    if (extracted.total_posts) keyHighlights.push(`**Total Vacancies:** ${extracted.total_posts}`)
+    if (extracted.application_start) keyHighlights.push(`**Application Start Date:** ${extracted.application_start}`)
+    if (extracted.application_end) keyHighlights.push(`**Application End Date:** ${extracted.application_end}`)
+    if (extracted.exam_date) keyHighlights.push(`**Exam Date / Schedule:** ${extracted.exam_date}`)
+
+    if (keyHighlights.length > 0) {
+      formattedDescription += `### Key Highlights\n${keyHighlights.join('\n')}\n\n`
+    }
+
+    if (details.vacancy_details) {
+      formattedDescription += `## Vacancy Details & Post Breakdown\n${ensureValidMarkdownTable(details.vacancy_details)}\n\n`
+    }
+    if (details.eligibility) {
+      formattedDescription += `## Eligibility & Criteria\n${ensureValidMarkdownTable(details.eligibility)}\n\n`
+    }
+    if (details.selection_process) {
+      formattedDescription += `## Selection Process\n${ensureValidMarkdownTable(details.selection_process)}\n\n`
+    }
+    if (details.application_fee) {
+      formattedDescription += `## Application Fee\n${ensureValidMarkdownTable(details.application_fee)}\n\n`
+    }
+    if (details.stipend_benefits) {
+      formattedDescription += `## Pay Scale & Benefits\n${ensureValidMarkdownTable(details.stipend_benefits)}\n\n`
+    }
+    if (details.how_to_apply) {
+      formattedDescription += `## How to Apply\n${details.how_to_apply}\n\n`
+    }
+    if (details.important_dates_note) {
+      formattedDescription += `## Important Dates & Timelines\n${ensureValidMarkdownTable(details.important_dates_note)}\n\n`
+    }
+
+    const titleVal = extracted.title || form.title
+    const appStartVal = formatToIsoDate(extracted.application_start) || form.application_start
+    const appEndVal = formatToIsoDate(extracted.application_end) || form.application_end
+    const isAllIndia = extracted.is_all_india ?? form.is_all_india
+
+    const autoDeleteVal = calculateAutoDeleteDate(appEndVal, 10) || form.auto_delete_at
+    const autoStatus = computeExamStatus(appStartVal, appEndVal, null)
+
+    setForm(prev => ({
+      ...prev,
+      title: titleVal,
+      slug: exam ? prev.slug : slugify(titleVal),
+      application_start: appStartVal,
+      application_end: appEndVal,
+      auto_delete_at: autoDeleteVal,
+      status: autoStatus,
+      description: formattedDescription.trim() || prev.description,
+      is_all_india: isAllIndia,
+    }))
+
+    if (extracted.application_end) {
+      setNotAnnouncedAppEnd(false)
+    }
+
+    if (extracted.official_link) {
+      setExamLinks(prev => {
+        if (prev.some(l => l.url === extracted.official_link)) return prev
+        return [{ label: 'Official Website / Apply Link', url: extracted.official_link! }, ...prev]
+      })
+    }
+
+    // Auto-fill suggested tags as tag pills
+    if (extracted.suggested_tags && extracted.suggested_tags.length > 0) {
+      const existingNames = postTags.map(t => t.name.toLowerCase())
+      const newTags = extracted.suggested_tags
+        .filter(tag => tag && !existingNames.includes(tag.toLowerCase()))
+        .map((tag, i) => ({
+          name: tag,
+          color: COLOR_PRESETS[(postTags.length + i) % COLOR_PRESETS.length],
+        }))
+      if (newTags.length > 0) {
+        setPostTags(prev => [...prev, ...newTags])
+      }
+    }
+
+    // Auto-fill applicable states (match by name)
+    if (!isAllIndia && extracted.applicable_states && extracted.applicable_states.length > 0) {
+      const matchedStateIds = states
+        .filter(s => extracted.applicable_states!.some(
+          as => s.name.toLowerCase() === as.toLowerCase() || s.code.toLowerCase() === as.toLowerCase()
+        ))
+        .map(s => s.id)
+      if (matchedStateIds.length > 0) {
+        setSelectedStates(prev => {
+          const combined = new Set([...prev, ...matchedStateIds])
+          return Array.from(combined)
+        })
+      }
+    }
+  }
+
   const [notAnnouncedAppEnd, setNotAnnouncedAppEnd] = useState(!exam?.application_end)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
     setError(null)
+
+    const appStartIso = formatToIsoDate(form.application_start)
+    const appEndIso = notAnnouncedAppEnd ? null : formatToIsoDate(form.application_end)
+    const autoDeleteIso = formatToIsoDate(form.auto_delete_at) || (appEndIso ? calculateAutoDeleteDate(appEndIso, 10) : null)
+    const examDateIso = formatToIsoDate(exam?.exam_date)
 
     const payload = {
       ...form,
@@ -125,10 +256,10 @@ export default function ExamForm({ exam, categories, onSuccess, onCancel }: Exam
       official_link: null,
       details: null,
       category_id: form.category_id || null,
-      exam_date: null,
-      application_start: null,
-      application_end: notAnnouncedAppEnd ? null : (form.application_end || null),
-      auto_delete_at: form.auto_delete_at || null,
+      exam_date: examDateIso,
+      application_start: appStartIso,
+      application_end: appEndIso,
+      auto_delete_at: autoDeleteIso,
     }
 
     try {
@@ -209,6 +340,8 @@ export default function ExamForm({ exam, categories, onSuccess, onCancel }: Exam
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      <PdfAiExtractor onExtract={handleAiExtract} disabled={loading} />
+
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-lg flex items-center gap-2">
           <span>⚠️</span>
@@ -223,13 +356,30 @@ export default function ExamForm({ exam, categories, onSuccess, onCancel }: Exam
         <Field label="Slug" required>
           <input className={inputCls} value={form.slug} onChange={e => set('slug', e.target.value)} required placeholder="ssc-cgl-2026" />
         </Field>
+        <Field label="Category">
+          <select className={inputCls} value={form.category_id} onChange={e => set('category_id', e.target.value)}>
+            <option value="">Select Category (Optional)</option>
+            {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </Field>
         <Field label="Status" required>
           <select className={inputCls} value={form.status} onChange={e => set('status', e.target.value)}>
-            {STATUSES.map(s => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}
+            {STATUSES.map(s => <option key={s} value={s}>{s === 'active' ? 'Open' : s.replace('_', ' ')}</option>)}
           </select>
         </Field>
 
-        {/* Application End with Not Announced toggle (Text input for easy copy/paste) */}
+        <Field label="Application Start Date">
+          <input
+            type="text"
+            className={inputCls}
+            value={form.application_start}
+            onChange={e => set('application_start', e.target.value)}
+            placeholder="e.g. 2026-08-10 or 10 Aug 2026"
+          />
+          <p className="text-[11px] text-[#5B6880] mt-1">Status auto-transitions from Upcoming to Active on this date</p>
+        </Field>
+
+        {/* Application End with Not Announced toggle */}
         <Field label="Application End (Last Date)">
           <input
             type="text"
@@ -237,7 +387,7 @@ export default function ExamForm({ exam, categories, onSuccess, onCancel }: Exam
             value={form.application_end}
             onChange={e => set('application_end', e.target.value)}
             disabled={notAnnouncedAppEnd}
-            placeholder="e.g. 25-08-2026 or 25 Aug 2026"
+            placeholder="e.g. 2026-08-25 or 25 Aug 2026"
           />
           <label className="flex items-center gap-2 mt-1.5 cursor-pointer text-xs text-[#5B6880]">
             <input
@@ -254,19 +404,19 @@ export default function ExamForm({ exam, categories, onSuccess, onCancel }: Exam
         </Field>
 
         {/* Auto Delete Date */}
-        <Field label="Auto Delete Date">
+        <Field label="Auto Delete Date (10 Days Post Deadline)">
           <input
             type="text"
             className={inputCls}
             value={form.auto_delete_at}
             onChange={e => set('auto_delete_at', e.target.value)}
-            placeholder="e.g. 2026-08-30 or 30 Aug 2026"
+            placeholder="e.g. 2026-09-04 or 04 Sep 2026"
           />
-          <p className="text-xs text-[#5B6880] mt-1">Optional — post will be automatically deleted on this date</p>
+          <p className="text-[11px] text-[#5B6880] mt-1">Auto-calculated: 10 days after last date. Post is automatically deleted on this date.</p>
         </Field>
 
-        <Field label="PDF / Official Document">
-          <input type="file" accept=".pdf,.doc,.docx" onChange={e => setPdfFile(e.target.files?.[0] ?? null)}
+        <Field label="PDF / Official Document / Image Notice">
+          <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.txt,.rtf,image/*" onChange={e => setPdfFile(e.target.files?.[0] ?? null)}
             className="w-full text-sm text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#EEF2F8] file:text-[#1A3C6E] hover:file:bg-[#1A3C6E] hover:file:text-white transition-all" />
         </Field>
       </div>

@@ -92,7 +92,7 @@ export interface Admin {
 // ─── Status display helpers ───────────────────────────────────────────────────
 export const EXAM_STATUS_LABELS: Record<ExamStatus, string> = {
   upcoming: 'Upcoming',
-  active: 'Active',
+  active: 'Open',
   closed: 'Closed',
   result_declared: 'Result Declared',
 }

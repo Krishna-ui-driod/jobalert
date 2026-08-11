@@ -7,7 +7,10 @@ import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
 import ExamForm from './ExamForm'
 import NotificationForm from '../notifications/NotificationForm'
-import { Search, Pencil, Trash2, RefreshCw, FileText, Bell, Download } from 'lucide-react'
+import SocialShareModal from '../SocialShareModal'
+import { computeExamStatus } from '@/lib/utils'
+import { formatIndianDate, formatIndianNumber } from '@/lib/formatters'
+import { Search, Pencil, Trash2, RefreshCw, FileText, Bell, Download, Share2 } from 'lucide-react'
 
 export interface UnifiedListing {
   id: string
@@ -49,6 +52,7 @@ export default function ExamsTable() {
 
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; source: 'exam' | 'notification'; title: string } | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
+  const [shareTarget, setShareTarget] = useState<UnifiedListing | null>(null)
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -58,44 +62,59 @@ export default function ExamsTable() {
         supabase.from('notifications').select('*, exams(title)').order('published_at', { ascending: false }),
       ])
 
-      // Auto deletion check for expired posts
+      // Auto deletion check for expired posts (+10 days post application_end)
       const now = new Date().getTime()
-      const expiredExamIds: string[] = []
-
-      const activeExams = (examsRes.data ?? []).filter(e => {
+      const expiredExams = (examsRes.data ?? []).filter(e => {
         if (e.auto_delete_at) {
           const expTime = new Date(e.auto_delete_at).getTime()
           if (!isNaN(expTime) && expTime <= now) {
-            expiredExamIds.push(e.id)
-            return false
+            return true
           }
         }
-        return true
+        return false
       })
 
-      if (expiredExamIds.length > 0) {
-        supabase.from('exams').delete().in('id', expiredExamIds).then(() => {
-          console.log(`Auto-deleted ${expiredExamIds.length} expired post(s)`)
-        })
+      const activeExams = (examsRes.data ?? []).filter(e => !expiredExams.some(ex => ex.id === e.id))
+
+      if (expiredExams.length > 0) {
+        const expiredIds = expiredExams.map(e => e.id)
+        try {
+          await supabase.from('deletion_logs').insert(
+            expiredExams.map(e => ({
+              exam_title: e.title,
+              application_end: e.application_end || null,
+              auto_delete_at: e.auto_delete_at || null,
+              reason: `Auto-deleted 10 days post application deadline (${e.application_end || 'N/A'})`
+            }))
+          )
+        } catch (err) {
+          console.warn('Deletion log insert notice:', err)
+        }
+
+        await supabase.from('exams').delete().in('id', expiredIds)
+        console.log(`Auto-deleted ${expiredExams.length} expired post(s)`)
       }
 
-      const examItems: UnifiedListing[] = activeExams.map(e => ({
-        id: e.id,
-        source: 'exam',
-        contentType: 'exam',
-        typeLabel: 'Exam Notification',
-        title: e.title,
-        subtitle: e.categories?.name || 'Recruitment Exam',
-        dateDisplay: e.application_end
-          ? `End: ${e.application_end}${e.auto_delete_at ? ` · Delete: ${e.auto_delete_at}` : ''}`
-          : e.auto_delete_at
-            ? `Delete: ${e.auto_delete_at}`
-            : 'Date: Pending',
-        status: e.status,
-        official_link: e.official_link,
-        created_at: e.created_at,
-        originalExam: e,
-      }))
+      const examItems: UnifiedListing[] = activeExams.map(e => {
+        const computedStatus = computeExamStatus(e.application_start, e.application_end, e.status)
+        return {
+          id: e.id,
+          source: 'exam',
+          contentType: 'exam',
+          typeLabel: 'Exam Notification',
+          title: e.title,
+          subtitle: e.categories?.name || 'Recruitment Exam',
+          dateDisplay: e.application_end
+            ? `End: ${e.application_end}${e.auto_delete_at ? ` · Auto-Delete: ${e.auto_delete_at}` : ''}`
+            : e.auto_delete_at
+              ? `Auto-Delete: ${e.auto_delete_at}`
+              : 'Date: Pending',
+          status: computedStatus,
+          official_link: e.official_link,
+          created_at: e.created_at,
+          originalExam: { ...e, status: computedStatus },
+        }
+      })
 
       const notifItems: UnifiedListing[] = (notifsRes.data ?? []).map(n => {
         let label = 'Notification'
@@ -112,7 +131,7 @@ export default function ExamsTable() {
           typeLabel: label,
           title: n.title,
           subtitle: (n as any).exams?.title ? `Linked to: ${(n as any).exams.title}` : 'General Alert',
-          dateDisplay: `Published: ${new Date(n.published_at).toLocaleDateString('en-IN')}`,
+          dateDisplay: `Published: ${formatIndianDate(n.published_at)}`,
           pdf_url: n.pdf_url,
           created_at: n.published_at,
           originalNotif: n,
@@ -280,10 +299,17 @@ export default function ExamsTable() {
                     <td className="px-4 py-4">{renderBadge(item)}</td>
                     <td className="px-4 py-4 text-xs font-medium text-[#5B6880]">{item.dateDisplay}</td>
                     <td className="px-4 py-4 text-xs text-[#5B6880]">
-                      {new Date(item.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      {formatIndianDate(item.created_at)}
                     </td>
                     <td className="px-4 py-4">
                       <div className="flex items-center justify-end gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                        <button
+                          onClick={() => setShareTarget(item)}
+                          className="p-1.5 text-[#FF7A00] hover:bg-[#FFF3E8] rounded-lg transition-colors"
+                          title="Generate & Copy Social Media Post"
+                        >
+                          <Share2 size={15} />
+                        </button>
                         <button
                           onClick={() => {
                             if (item.source === 'exam') {
@@ -360,6 +386,13 @@ export default function ExamsTable() {
           </Button>
         </div>
       </Modal>
+
+      {/* Social Media Share / Copy Modal */}
+      <SocialShareModal
+        open={!!shareTarget}
+        onClose={() => setShareTarget(null)}
+        listing={shareTarget}
+      />
     </div>
   )
 }

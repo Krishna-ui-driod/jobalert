@@ -42,8 +42,10 @@ import {
   Download,
   Info,
   Landmark,
+  Globe,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { formatIndianDate, formatIndianNumber, formatIndianCurrency, formatRelativeTime, parseDateSafe, computeUnifiedJobStatus } from "../lib/formatters";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -113,7 +115,7 @@ interface NotificationRow {
   exams?: ExamRow | null;
 }
 
-type JobStatus = "active" | "closing-soon" | "closed";
+type JobStatus = "active" | "closing-soon" | "closed" | "upcoming";
 
 // ── Category visual config ───────────────────────────────────────────────────
 
@@ -134,21 +136,24 @@ const SEC_CAT_VISUAL = [
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function calcJobStatus(exam: ExamRow): JobStatus {
-  const { status, application_end } = exam;
-  if (status === "closed" || status === "result_declared") return "closed";
-  if (!application_end) return "active";
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const end = new Date(application_end);
-  const daysLeft = Math.floor((end.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-  if (daysLeft < 0) return "closed";
-  if (daysLeft <= 7) return "closing-soon";
-  return "active";
+  const status = computeUnifiedJobStatus(exam);
+  if (status === "active" && exam.application_end) {
+    const end = parseDateSafe(exam.application_end);
+    if (end) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      end.setHours(23, 59, 59, 999);
+      const daysLeft = Math.floor((end.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      if (daysLeft >= 0 && daysLeft <= 7) {
+        return "closing-soon";
+      }
+    }
+  }
+  return status;
 }
 
 function fmtDate(d: string | null | undefined): string {
-  if (!d) return "—";
-  return new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return formatIndianDate(d);
 }
 
 function fmtTicker(n: NotificationRow): string {
@@ -359,8 +364,12 @@ function SearchAutocomplete({
 function StatusTag({ status }: { status: JobStatus }) {
   const map: Record<JobStatus, { label: string; className: string }> = {
     active: {
-      label: "Active",
+      label: "Open",
       className: "bg-[#E8F7EF] text-[#1F9D55] border border-[#1F9D55]/20",
+    },
+    upcoming: {
+      label: "Upcoming",
+      className: "bg-[#E0F2FE] text-[#0284C7] border border-[#0284C7]/20",
     },
     "closing-soon": {
       label: "Closing Soon",
@@ -371,10 +380,10 @@ function StatusTag({ status }: { status: JobStatus }) {
       className: "bg-[#EAECF0] text-[#6B7280] border border-[#D1D5DB]",
     },
   };
-  const { label, className } = map[status];
+  const item = map[status] ?? map.active;
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${className}`}>
-      {label}
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${item.className}`}>
+      {item.label}
     </span>
   );
 }
@@ -586,6 +595,32 @@ function Header({
       });
   }, []);
 
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      (window as any).googleTranslateElementInit = () => {
+        if ((window as any).google?.translate?.TranslateElement) {
+          new (window as any).google.translate.TranslateElement(
+            {
+              pageLanguage: "en",
+              includedLanguages: "hi,bn,te,mr,ta,ur,gu,kn,ml,pa,or,as,en",
+              layout: (window as any).google.translate.TranslateElement.InlineLayout.SIMPLE,
+              autoDisplay: false,
+            },
+            "google_translate_element"
+          );
+        }
+      };
+
+      if (!document.getElementById("google-translate-script")) {
+        const script = document.createElement("script");
+        script.id = "google-translate-script";
+        script.src = "//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+        script.async = true;
+        document.body.appendChild(script);
+      }
+    }
+  }, []);
+
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -778,8 +813,13 @@ function Header({
             </div>
           </nav>
 
-          {/* Action Buttons: WhatsApp, Telegram & Notify Me */}
+          {/* Action Buttons: Google Translate, WhatsApp, Telegram & Notify Me */}
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+            {/* Google Translate Widget */}
+            <div id="google-translate-header-widget" className="flex items-center gap-1 bg-white/10 hover:bg-white/20 border border-white/20 rounded-lg px-1.5 py-0.5 transition-colors">
+              <Globe size={14} className="text-[#FF7A00] flex-shrink-0" />
+              <div id="google_translate_element"></div>
+            </div>
             {siteSettings?.whatsapp_url && (
               <a
                 href={siteSettings.whatsapp_url}
@@ -1922,6 +1962,98 @@ function DetailSection({
   );
 }
 
+// ── One-Time Animated Translate Hint Tooltip Component ────────────────────────
+
+function TranslateHintTooltip({ isExamLoaded }: { isExamLoaded: boolean }) {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (!isExamLoaded) return;
+
+    // Check if user has already seen the translate hint
+    const hasSeen = localStorage.getItem("seen_translate_hint");
+    if (hasSeen) return;
+
+    // Display 1s after page loads
+    const showTimer = setTimeout(() => {
+      setVisible(true);
+      // Immediately flag in localStorage so it only appears ONCE per user
+      localStorage.setItem("seen_translate_hint", "true");
+    }, 1000);
+
+    return () => clearTimeout(showTimer);
+  }, [isExamLoaded]);
+
+  useEffect(() => {
+    if (!visible) return;
+
+    // Auto dismiss after 4.5 seconds
+    const autoDismissTimer = setTimeout(() => {
+      setVisible(false);
+    }, 4500);
+
+    const handleDismiss = () => {
+      setVisible(false);
+    };
+
+    // Global listener: dismiss immediately on tap/click anywhere on page
+    const listenerTimer = setTimeout(() => {
+      window.addEventListener("click", handleDismiss, { capture: true });
+      window.addEventListener("touchstart", handleDismiss, { capture: true });
+    }, 150);
+
+    return () => {
+      clearTimeout(autoDismissTimer);
+      clearTimeout(listenerTimer);
+      window.removeEventListener("click", handleDismiss, { capture: true });
+      window.removeEventListener("touchstart", handleDismiss, { capture: true });
+    };
+  }, [visible]);
+
+  return (
+    <AnimatePresence>
+      {visible && (
+        <motion.div
+          initial={{ opacity: 0, y: -14, scale: 0.94 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -10, scale: 0.94 }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
+          className="fixed top-[62px] sm:top-[68px] right-2 sm:right-16 md:right-28 z-[9999] max-w-[310px] sm:max-w-sm pointer-events-auto"
+        >
+          {/* Pointer Arrow pointing UP to Header Google Translate Widget */}
+          <div className="absolute -top-2 right-10 sm:right-20 w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-b-[8px] border-b-[#FF7A00] drop-shadow-md" />
+
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              setVisible(false);
+            }}
+            className="bg-[#1A3C6E] text-white p-3.5 rounded-2xl shadow-2xl border-2 border-[#FF7A00] flex items-center justify-between gap-3 relative cursor-pointer hover:bg-[#16335e] transition-colors"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="text-xl flex-shrink-0 leading-none">🌐</span>
+              <p className="text-xs sm:text-sm font-semibold text-white leading-snug">
+                You can read this in your language — <span className="text-[#FF7A00] font-bold">tap header to translate</span>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setVisible(false);
+              }}
+              className="text-white/70 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors flex-shrink-0"
+              aria-label="Close translation hint"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 // ── Exam Detail Page (Fix 3: Contextual Toast Notification) ───────────────────
 
 function ExamDetailPage() {
@@ -1955,32 +2087,6 @@ function ExamDetailPage() {
           .eq('exam_id', data.id)
           .order('display_order');
         setExamLinks(linksData ?? []);
-
-        if (data && !toastShownRef.current) {
-          toastShownRef.current = true;
-          toast.custom((t) => (
-            <div className="bg-[#1A3C6E] text-white p-4 rounded-2xl shadow-2xl border border-white/10 flex items-center justify-between gap-4 max-w-md w-full animate-in fade-in slide-in-from-top-3 duration-200">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-[#FF7A00] flex items-center justify-center flex-shrink-0 text-white shadow-sm">
-                  <Bell size={18} />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[10px] text-[#FFB066] font-bold uppercase tracking-wider">Exam Details</p>
-                  <p className="text-xs font-bold text-white truncate">{data.title}</p>
-                  <p className="text-[11px] text-white/80 mt-0.5">
-                    Last Date to Apply: <span className="text-[#FF7A00] font-bold">{fmtDate(data.application_end)}</span>
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => toast.dismiss(t)}
-                className="text-white/60 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors flex-shrink-0"
-              >
-                <X size={16} />
-              </button>
-            </div>
-          ), { duration: 3500 });
-        }
       } catch (err: any) {
         console.error("Error loading exam detail:", err);
         setError("Could not load exam details. Please refresh or try again.");
@@ -2045,6 +2151,9 @@ function ExamDetailPage() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
+      {/* One-Time Animated Translate Hint Tooltip */}
+      <TranslateHintTooltip isExamLoaded={!loading && !!exam} />
+
       {/* Back Button */}
       <button
         onClick={() => navigate(-1)}
@@ -2111,7 +2220,7 @@ function ExamDetailPage() {
                   </div>
                   <span className="text-xs text-[#5B6880] block font-medium">Total Posts</span>
                   <span className="text-sm md:text-base font-bold text-[#0F1C30]">
-                    {exam.vacancy_count!.toLocaleString("en-IN")}
+                    {formatIndianNumber(exam.vacancy_count)}
                   </span>
                 </div>
               )}
@@ -2499,7 +2608,7 @@ function Footer() {
           </div>
           <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-white/30 text-xs">
             <p>© 2025 JobAlert. All rights reserved. Made with ❤️ for Indian job seekers.</p>
-            <p>Last updated: {new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}</p>
+            <p>Last updated: {formatIndianDate(new Date())}</p>
           </div>
         </div>
       </div>
@@ -2558,6 +2667,10 @@ function HomeView({
 
 function AppContent() {
   const [exams, setExams] = useState<ExamRow[]>([]);
+  const examsRef = useRef<ExamRow[]>([]);
+  useEffect(() => {
+    examsRef.current = exams;
+  }, [exams]);
   const [categories, setCategories] = useState<DbCategory[]>([]);
   const [allJobTags, setAllJobTags] = useState<JobTag[]>([]);
   const [dbStates, setDbStates] = useState<DbState[]>([]);
@@ -2719,7 +2832,7 @@ function AppContent() {
         .limit(20);
       if (data) {
         const notifItems = data.map(formatTickerItem);
-        const examItems = exams.slice(0, 10).map((e) => ({
+        const examItems = examsRef.current.slice(0, 10).map((e) => ({
           id: `exam-${e.id}`,
           type: "new_job",
           title: `${e.title} — Recruitment Notification`,

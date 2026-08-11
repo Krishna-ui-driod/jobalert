@@ -15,30 +15,32 @@ export default function LoginPage() {
     setLoading(true)
     setError(null)
 
-    console.log('Attempting login with Supabase URL:', process.env.NEXT_PUBLIC_SUPABASE_URL)
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      })
 
-    const { data, error: authError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
+      if (authError) {
+        console.error('Auth error:', authError)
+        setError(authError.message || 'Invalid email or password')
+        setLoading(false)
+        return
+      }
 
-    console.log('Auth result:', { data, authError })
+      if (!data.session) {
+        setError('No session returned — check your Supabase credentials in .env.local')
+        setLoading(false)
+        return
+      }
 
-    if (authError) {
-      console.error('Auth error:', authError)
-      setError(`Login failed: ${authError.message}`)
+      // Successful login: Navigate to dashboard
+      window.location.href = '/admin/dashboard'
+    } catch (err: any) {
+      console.error('Unexpected login exception:', err)
+      setError(err.message || 'Connection timeout or network error occurred. Please try again.')
       setLoading(false)
-      return
     }
-
-    if (!data.session) {
-      setError('No session returned — check your Supabase credentials in .env.local')
-      setLoading(false)
-      return
-    }
-
-    // Full page reload so middleware picks up the fresh session cookie
-    window.location.href = '/admin/dashboard'
   }
 
   return (

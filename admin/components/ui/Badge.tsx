@@ -18,7 +18,7 @@ const notifTypeStyles: Record<NotificationType, string> = {
 
 const examStatusLabels: Record<ExamStatus, string> = {
   upcoming:         'Upcoming',
-  active:           'Active',
+  active:           'Open',
   closed:           'Closed',
   result_declared:  'Result Declared',
 }

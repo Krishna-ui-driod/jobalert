@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic'
 import { createClient } from '@/lib/supabase/server'
 import { Users, Mail, Bell } from 'lucide-react'
+import { formatIndianNumber } from '@/lib/formatters'
 
 export const metadata = { title: 'Subscribers — JobAlert Admin' }
 
@@ -48,7 +49,7 @@ export default async function SubscribersPage() {
             </div>
             <div>
               <p className="text-[#5B6880] text-xs font-medium">{label}</p>
-              <p className="text-[#0F1C30] font-bold text-xl sm:text-2xl">{value.toLocaleString('en-IN')}</p>
+              <p className="text-[#0F1C30] font-bold text-xl sm:text-2xl">{formatIndianNumber(value)}</p>
             </div>
           </div>
         ))}
