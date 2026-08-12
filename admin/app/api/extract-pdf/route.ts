@@ -54,6 +54,23 @@ async function callGemini(apiKey: string, modelName: string, contents: any[]) {
   })
   if (!res.ok) {
     const errBody = await res.text()
+    const lowerErr = errBody.toLowerCase()
+
+    if (
+      res.status === 400 ||
+      res.status === 401 ||
+      res.status === 403 ||
+      lowerErr.includes('api key') ||
+      lowerErr.includes('api_key') ||
+      lowerErr.includes('permission_denied') ||
+      lowerErr.includes('invalid_argument')
+    ) {
+      const keyErr: any = new Error(
+        'Invalid Gemini API Key: Please check that your GEMINI_API_KEY in admin/.env.local is a valid AI Studio key (starts with AIzaSy...).'
+      )
+      keyErr.isApiKeyError = true
+      throw keyErr
+    }
     throw new Error(`[${res.status}] ${modelName}: ${errBody}`)
   }
   const json = await res.json()
@@ -62,11 +79,18 @@ async function callGemini(apiKey: string, modelName: string, contents: any[]) {
 
 export async function POST(req: NextRequest) {
   try {
-    const apiKey = process.env.GEMINI_API_KEY
-    if (!apiKey) {
+    const customHeaderKey = (req.headers.get('x-gemini-api-key') || '').trim()
+    const envKey = (process.env.GEMINI_API_KEY || '').trim()
+
+    const apiKey = customHeaderKey || envKey
+
+    if (!apiKey || apiKey.startsWith('AQ.')) {
       return NextResponse.json(
-        { error: 'GEMINI_API_KEY is not configured in environment variables.' },
-        { status: 500 }
+        {
+          error:
+            'Gemini API Key is invalid or missing. Please set a valid API key (starts with AIzaSy...) in Admin Settings or directly in the UI.',
+        },
+        { status: 401 }
       )
     }
 
@@ -206,12 +230,11 @@ Important Instructions:
       }
     }
 
-    // Try candidate models in order until one returns valid JSON
+    // Try active candidate models in order until one returns valid JSON
     const candidateModels = [
       'gemini-3.5-flash',
       'gemini-2.5-flash',
-      'gemini-2.0-flash',
-      'gemini-2.0-flash-lite',
+      'gemini-2.5-flash-lite',
       'gemini-3.6-flash',
     ]
 
@@ -233,6 +256,13 @@ Important Instructions:
           }
         }
       } catch (err: any) {
+        if (err.isApiKeyError) {
+          console.error('✗ Invalid Gemini API Key detected!')
+          return NextResponse.json(
+            { error: err.message || 'Invalid Gemini API Key: Please check GEMINI_API_KEY in admin/.env.local.' },
+            { status: 401 }
+          )
+        }
         console.warn(`✗ ${modelName} failed: ${err.message?.substring(0, 120)}`)
         lastError = err
       }

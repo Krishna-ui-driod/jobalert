@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { Shield, Database, Globe } from 'lucide-react'
 
 import SocialLinksForm from './SocialLinksForm'
+import GeminiKeyForm from './GeminiKeyForm'
 
 export const metadata = { title: 'Settings — JobAlert Admin' }
 
@@ -15,10 +16,13 @@ export default async function SettingsPage() {
     <div className="p-4 sm:p-6 lg:p-8 max-w-3xl">
       <div className="mb-6">
         <h1 className="text-[#0F1C30] font-bold text-xl sm:text-2xl">Settings</h1>
-        <p className="text-[#5B6880] text-xs sm:text-sm mt-1">Account info and project configuration.</p>
+        <p className="text-[#5B6880] text-xs sm:text-sm mt-1">Account info, AI configuration, and project settings.</p>
       </div>
 
       <div className="space-y-5">
+        {/* Gemini AI API Key Config */}
+        <GeminiKeyForm />
+
         {/* Social Links Config (Fix 3) */}
         <SocialLinksForm initialData={siteSettings} />
         {/* Account */}
