@@ -210,7 +210,11 @@ export default function PdfAiExtractor({ onExtract, disabled = false, contentTyp
       }
 
       const res = await fetch('/api/extract-pdf', { method: 'POST', headers, body: formData })
-      const result = await res.json()
+      const rawText = await res.text()
+      let result: any = {}
+      try { result = JSON.parse(rawText) } catch {
+        throw new Error(`Server error (${res.status}): API returned non-JSON response. Check server logs.`)
+      }
 
       if (!res.ok || !result.success) {
         throw new Error(result.error || 'Failed to extract data from file')
@@ -257,7 +261,11 @@ export default function PdfAiExtractor({ onExtract, disabled = false, contentTyp
         }),
       })
 
-      const result = await res.json()
+      const rawText = await res.text()
+      let result: any = {}
+      try { result = JSON.parse(rawText) } catch {
+        throw new Error(`Server error (${res.status}): API returned non-JSON response. Check server logs.`)
+      }
       if (!res.ok || !result.success) {
         throw new Error(result.error || 'Failed to extract data from webpage URL')
       }

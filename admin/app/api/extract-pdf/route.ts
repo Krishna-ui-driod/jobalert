@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAiSettings, getKeyForProvider } from '@/lib/aiSettings'
 
 export const runtime = 'nodejs'
-export const maxDuration = 300 // Allow up to 5 minutes on serverless/Node
+export const maxDuration = 25 // Netlify cap: 10s free / 26s pro. Inner abort controller handles user-facing timeout.
 
 function extractJsonFromText(rawResponse: string): any {
   if (!rawResponse || !rawResponse.trim()) return null
@@ -457,7 +457,7 @@ Required JSON Schema:
 
 export async function POST(req: NextRequest) {
   const abortController = new AbortController()
-  const timeoutId = setTimeout(() => abortController.abort(), 180000) // 180s (3 min) for large PDFs and deep multi-table extraction
+  const timeoutId = setTimeout(() => abortController.abort(), 22000) // 22s — fires before Netlify's 25s serverless limit
 
   // Deprecated/unavailable Gemini model name remapping — maps old 1.x and 2.5 slugs to active 3.x models
   const DEPRECATED_GEMINI: Record<string, string> = {
