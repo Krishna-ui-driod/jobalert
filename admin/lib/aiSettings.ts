@@ -55,6 +55,24 @@ function fixDeprecatedModel(model: string): string {
   return DEPRECATED_MODEL_MAP[model] ?? model
 }
 
+// Explicit shape of the ai_provider_settings DB row
+// (Supabase type-gen may not know about this table yet)
+interface AiProviderSettingsRow {
+  id: string
+  provider: string
+  api_key: string
+  model_slug: string
+  gemini_api_key: string
+  openrouter_api_key: string
+  openai_api_key: string
+  anthropic_api_key: string
+  telegram_bot_token: string
+  telegram_chat_id: string
+  auto_delete_enabled: boolean
+  auto_delete_days: number
+  updated_at: string
+}
+
 /**
  * Read AI & Platform settings from Supabase (service role — bypasses RLS).
  * Falls back to process.env if DB row has empty key fields.
@@ -62,7 +80,7 @@ function fixDeprecatedModel(model: string): string {
 export async function getAiSettings(): Promise<AiSettingsData> {
   try {
     const supabase = getServiceClient()
-    const { data, error } = await supabase
+    const { data: rawData, error } = await (supabase as any)
       .from('ai_provider_settings')
       .select('*')
       .eq('id', 'default')
@@ -73,10 +91,12 @@ export async function getAiSettings(): Promise<AiSettingsData> {
       return envFallback()
     }
 
-    if (!data) {
+    if (!rawData) {
       console.warn('[aiSettings] No row found in ai_provider_settings, falling back to env vars')
       return envFallback()
     }
+
+    const data = rawData as AiProviderSettingsRow
 
     const provider = (data.provider || 'gemini') as AiSettingsData['ai_provider']
 
@@ -212,7 +232,7 @@ export async function saveAiSettings(
     updated_at: new Date().toISOString(),
   }
 
-  const { error } = await supabase
+  const { error } = await (supabase as any)
     .from('ai_provider_settings')
     .upsert(row, { onConflict: 'id' })
 
