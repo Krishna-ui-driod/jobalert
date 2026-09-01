@@ -1,9 +1,0 @@
-{
-  "framework": "nextjs",
-  "functions": {
-    "app/api/extract-pdf/route.ts": { "maxDuration": 60 },
-    "app/api/extract-url/route.ts": { "maxDuration": 60 },
-    "app/api/cleanup-exams/route.ts": { "maxDuration": 60 },
-    "app/api/telegram-broadcast/route.ts": { "maxDuration": 60 }
-  }
-}
