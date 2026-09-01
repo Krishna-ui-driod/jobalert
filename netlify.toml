@@ -2,6 +2,25 @@
   command = "npm run build"
   publish = "dist"
 
+# Force 301 redirects to primary non-www HTTPS domain (https://jobalety.me)
+[[redirects]]
+  from = "https://www.jobalety.me/*"
+  to = "https://jobalety.me/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "http://www.jobalety.me/*"
+  to = "https://jobalety.me/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "http://jobalety.me/*"
+  to = "https://jobalety.me/:splat"
+  status = 301
+  force = true
+
 [[redirects]]
   from = "/sitemap.xml"
   to = "/sitemap.xml"

@@ -4,6 +4,8 @@ import { Shield, Database, Globe } from 'lucide-react'
 
 import SocialLinksForm from './SocialLinksForm'
 import GeminiKeyForm from './GeminiKeyForm'
+import TelegramKeyForm from './TelegramKeyForm'
+import AutoDeleteForm from './AutoDeleteForm'
 
 export const metadata = { title: 'Settings — JobAlert Admin' }
 
@@ -16,14 +18,20 @@ export default async function SettingsPage() {
     <div className="p-4 sm:p-6 lg:p-8 max-w-3xl">
       <div className="mb-6">
         <h1 className="text-[#0F1C30] font-bold text-xl sm:text-2xl">Settings</h1>
-        <p className="text-[#5B6880] text-xs sm:text-sm mt-1">Account info, AI configuration, and project settings.</p>
+        <p className="text-[#5B6880] text-xs sm:text-sm mt-1">AI API Key configuration, Telegram alerts, and social settings.</p>
       </div>
 
-      <div className="space-y-5">
-        {/* Gemini AI API Key Config */}
+      <div className="space-y-6">
+        {/* Universal AI API Key & Provider Settings */}
         <GeminiKeyForm />
 
-        {/* Social Links Config (Fix 3) */}
+        {/* Telegram Broadcast Settings */}
+        <TelegramKeyForm />
+
+        {/* Auto-Delete Expired Posts */}
+        <AutoDeleteForm />
+
+        {/* Social Links Config */}
         <SocialLinksForm initialData={siteSettings} />
         {/* Account */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 sm:p-6">

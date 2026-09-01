@@ -1,3 +1,8 @@
+# Force 301 redirects to primary non-www HTTPS domain (https://jobalety.me)
+https://www.jobalety.me/*  https://jobalety.me/:splat  301!
+http://www.jobalety.me/*   https://jobalety.me/:splat  301!
+http://jobalety.me/*       https://jobalety.me/:splat  301!
+
 /sitemap.xml         /sitemap.xml         200!
 /robots.txt          /robots.txt          200!
 /google*.html        /google*.html        200!

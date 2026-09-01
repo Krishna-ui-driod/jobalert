@@ -16,10 +16,13 @@ export async function middleware(request: NextRequest) {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet) {
+          // Write to request first so subsequent getAll() calls in this request see them
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           )
+          // Re-create the response with the updated request so all cookies are present
           supabaseResponse = NextResponse.next({ request })
+          // Then set each cookie on the final response that will be returned to browser
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
           )

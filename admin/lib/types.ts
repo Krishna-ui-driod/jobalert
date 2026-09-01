@@ -69,6 +69,10 @@ export interface Notification {
   pdf_url: string | null
   link_url?: string | null
   description?: string | null
+  release_date?: string | null
+  action_link?: string | null
+  deadline_date?: string | null
+  additional_details?: string | null
   published_at: string
   exams?: { title: string } | null
 }

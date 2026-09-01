@@ -35,7 +35,8 @@ export default function SocialLinksForm({ initialData }: SocialLinksFormProps) {
     setSuccess(false)
 
     try {
-      const { error: upsertErr } = await supabase
+      // First attempt save
+      let { error: upsertErr } = await supabase
         .from('site_settings')
         .upsert({
           id: 'default',
@@ -43,7 +44,28 @@ export default function SocialLinksForm({ initialData }: SocialLinksFormProps) {
           updated_at: new Date().toISOString(),
         })
 
-      if (upsertErr) throw upsertErr
+      // If JWT expired, attempt automatic session refresh and retry once
+      if (upsertErr && (upsertErr.message?.toLowerCase().includes('jwt') || upsertErr.message?.toLowerCase().includes('token'))) {
+        const { error: refreshErr } = await supabase.auth.refreshSession()
+        if (!refreshErr) {
+          const retry = await supabase
+            .from('site_settings')
+            .upsert({
+              id: 'default',
+              ...form,
+              updated_at: new Date().toISOString(),
+            })
+          upsertErr = retry.error
+        }
+      }
+
+      if (upsertErr) {
+        if (upsertErr.message?.toLowerCase().includes('jwt') || upsertErr.message?.toLowerCase().includes('expired')) {
+          throw new Error('Your login session has expired. Please log out and log back in from the sidebar, then try saving again.')
+        }
+        throw upsertErr
+      }
+
       setSuccess(true)
       setTimeout(() => setSuccess(false), 3000)
     } catch (err: any) {

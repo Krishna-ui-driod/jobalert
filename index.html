@@ -6,8 +6,21 @@
       <meta charset="UTF-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       <title>JobAlert - Govt Jobs &amp; Exam Alerts India</title>
-      <meta name="description" content="Stay updated on government job opportunities and exam notifications for SSC, Railway, Banking, Defence and more across India." />
       <meta name="robots" content="index, follow" />
+
+      <!-- Canonical URL: set synchronously before React hydrates so crawlers see correct URL -->
+      <script>
+        (function() {
+          var domain = 'https://jobalety.me';
+          var path = window.location.pathname.replace(/\/$/, '') || '/';
+          // Strip query params from canonical (don't canonicalize search/filter URLs)
+          var canonical = domain + path;
+          var link = document.createElement('link');
+          link.rel = 'canonical';
+          link.href = canonical;
+          document.head.appendChild(link);
+        })();
+      </script>
 
       <!-- Favicon -->
       <link rel="icon" type="image/svg+xml" href="/favicon.svg" />

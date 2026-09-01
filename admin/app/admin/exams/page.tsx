@@ -1,8 +1,5 @@
-import ExamsTable from '@/components/exams/ExamsTable'
-
-export const dynamic = 'force-dynamic'
-export const metadata = { title: 'Exams — JobAlert Admin' }
+import { redirect } from 'next/navigation'
 
 export default function ExamsPage() {
-  return <ExamsTable />
+  redirect('/admin/dashboard')
 }

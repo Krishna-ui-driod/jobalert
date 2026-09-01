@@ -1,6 +1,9 @@
 // lib/utils.ts — cn() helper & markdown table sanitization helpers
 import { type ClassValue, clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
+import { parseDateSafe, computeUnifiedJobStatus } from './formatters'
+
+export { parseDateSafe }
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -72,32 +75,6 @@ export function detectMalformedTable(text: string | null | undefined): boolean {
 }
 
 /**
- * Safely parses any date string format (ISO YYYY-MM-DD, DD-MM-YYYY, DD/MM/YYYY, etc.) into a valid Date object.
- */
-export function parseDateSafe(d?: string | null): Date | null {
-  if (!d || typeof d !== 'string' || !d.trim()) return null
-  const str = d.trim()
-
-  // Try standard parse first (handles ISO strings and standard dates)
-  let date = new Date(str)
-  if (!isNaN(date.getTime())) return date
-
-  // Try parsing Indian / European numeric formats (DD-MM-YYYY or DD/MM/YYYY)
-  const parts = str.split(/[-/]/)
-  if (parts.length === 3) {
-    const day = parseInt(parts[0], 10)
-    const month = parseInt(parts[1], 10) - 1
-    const year = parseInt(parts[2], 10)
-    if (!isNaN(day) && !isNaN(month) && !isNaN(year) && year > 1900) {
-      date = new Date(year, month, day)
-      if (!isNaN(date.getTime())) return date
-    }
-  }
-
-  return null
-}
-
-/**
  * Calculates auto_delete_at date by adding specified days (default 10) to application_end date.
  * E.g. application_end = '2026-08-20' -> auto_delete_at = '2026-08-30'
  */
@@ -160,15 +137,6 @@ export function ensureValidMarkdownTable(text: string | null | undefined): strin
 
   return resultLines.join('\n')
 }
-
-/**
- * Computes status ('upcoming' | 'active' | 'closed' | 'result_declared') based on dates.
- * - If status is 'result_declared', keeps 'result_declared'
- * - If status is explicitly 'active', keeps 'active'
- * - If today < application_start => 'upcoming'
- * - If today > application_end => 'closed'
- */
-import { computeUnifiedJobStatus } from './formatters'
 
 /**
  * Computes status ('upcoming' | 'active' | 'closed' | 'result_declared') using unified rules.

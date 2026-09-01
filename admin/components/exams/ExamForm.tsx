@@ -17,6 +17,14 @@ interface ExamFormProps {
 
 const STATUSES: ExamStatus[] = ['upcoming', 'active', 'closed', 'result_declared']
 
+const STATUS_TAG_PRESETS: { name: string; slug: string; color: string }[] = [
+  { name: 'Result Out',             slug: 'result-out',           color: '#059669' },
+  { name: 'Admit Card Released',    slug: 'admit-card-released',  color: '#2563EB' },
+  { name: 'Answer Key Released',    slug: 'answer-key-released',  color: '#7C3AED' },
+  { name: 'Syllabus Available',     slug: 'syllabus-available',   color: '#0891B2' },
+  { name: 'New Job',               slug: 'new-job',              color: '#FF7A00' },
+]
+
 function slugify(s: string) {
   return s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }
@@ -38,10 +46,8 @@ const INPUT_CLS = "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm te
 export default function ExamForm({ exam, categories: initialCategories = [], onSuccess, onCancel }: ExamFormProps) {
   const supabase = createClient()
   const [categories, setCategories] = useState<Category[]>(initialCategories)
-  const [states, setStates] = useState<State[]>([])
-  const [selectedStates, setSelectedStates] = useState<string[]>([])
   
-  // On-the-fly tags state for this post
+  // On-the-fly tags state for this post (handles job roles, status, and states/UTs)
   const [postTags, setPostTags] = useState<{ name: string; color: string }[]>([])
   const [tagInput, setTagInput] = useState('')
 
@@ -68,15 +74,11 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
     is_all_india: exam?.is_all_india ?? false,
   })
 
-
   useEffect(() => {
-    supabase.from('states').select('*').order('name').then(({ data }) => setStates(data ?? []))
     if (!initialCategories || initialCategories.length === 0) {
       supabase.from('categories').select('*').order('name').then(({ data }) => setCategories(data ?? []))
     }
     if (exam) {
-      supabase.from('exam_states').select('state_id').eq('exam_id', exam.id)
-        .then(({ data }) => setSelectedStates(data?.map(r => r.state_id) ?? []))
       supabase.from('exam_job_tags').select('job_tags(name, color)').eq('exam_id', exam.id)
         .then(({ data }) => {
           const tags = (data ?? []).map((r: any) => r.job_tags).filter(Boolean)
@@ -107,10 +109,18 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
     setForm(f => ({ ...f, title: v, slug: exam ? f.slug : slugify(v) }))
   }
 
-  const toggleState = (id: string) =>
-    setSelectedStates(prev => prev.includes(id) ? prev.filter(s => s !== id) : [...prev, id])
-
   const COLOR_PRESETS = ['#1A3C6E', '#FF7A00', '#059669', '#7C3AED', '#DC2626', '#DB2777', '#0284C7', '#D97706']
+
+  const handleToggleStatusTag = (preset: { name: string; slug: string; color: string }) => {
+    setPostTags(prev => {
+      const exists = prev.some(t => t.name.toLowerCase() === preset.name.toLowerCase())
+      if (exists) {
+        return prev.filter(t => t.name.toLowerCase() !== preset.name.toLowerCase())
+      } else {
+        return [...prev, { name: preset.name, color: preset.color }]
+      }
+    })
+  }
 
   const handleAddPostTag = () => {
     const trimmed = tagInput.trim()
@@ -128,8 +138,8 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
     setPostTags(prev => prev.filter((_, i) => i !== index))
   }
 
-  const handleAiExtract = (extracted: ExtractedPdfData, file: File) => {
-    setPdfFile(file)
+  const handleAiExtract = (extracted: ExtractedPdfData, file: File | null) => {
+    if (file) setPdfFile(file)
 
     const details = extracted.details || {}
     let formattedDescription = ''
@@ -197,17 +207,33 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
       setNotAnnouncedAppEnd(false)
     }
 
-    if (extracted.official_link) {
+    if (extracted.official_link || extracted.apply_link || extracted.direct_link) {
       setExamLinks(prev => {
-        if (prev.some(l => l.url === extracted.official_link)) return prev
-        return [{ label: 'Official Website / Apply Link', url: extracted.official_link! }, ...prev]
+        let updated = [...prev]
+        // Add official website link
+        if (extracted.official_link && !updated.some(l => l.url === extracted.official_link)) {
+          updated = [{ label: 'Official Website', url: extracted.official_link! }, ...updated]
+        }
+        // Add apply / registration link (most important — put first)
+        if (extracted.apply_link && !updated.some(l => l.url === extracted.apply_link)) {
+          updated = [{ label: 'Apply Online Link', url: extracted.apply_link! }, ...updated]
+        }
+        // Add notification PDF link
+        if (extracted.direct_link && !updated.some(l => l.url === extracted.direct_link)) {
+          updated = [{ label: 'Notification / Official PDF', url: extracted.direct_link! }, ...updated]
+        }
+        return updated
       })
     }
 
-    // Auto-fill suggested tags as tag pills
-    if (extracted.suggested_tags && extracted.suggested_tags.length > 0) {
+    // Auto-fill suggested tags & applicable states into the tag pills system
+    const allExtractedTags = [
+      ...(extracted.suggested_tags ?? []),
+      ...(!isAllIndia ? (extracted.applicable_states ?? []) : []),
+    ]
+    if (allExtractedTags.length > 0) {
       const existingNames = postTags.map(t => t.name.toLowerCase())
-      const newTags = extracted.suggested_tags
+      const newTags = allExtractedTags
         .filter(tag => tag && !existingNames.includes(tag.toLowerCase()))
         .map((tag, i) => ({
           name: tag,
@@ -215,21 +241,6 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
         }))
       if (newTags.length > 0) {
         setPostTags(prev => [...prev, ...newTags])
-      }
-    }
-
-    // Auto-fill applicable states (match by name)
-    if (!isAllIndia && extracted.applicable_states && extracted.applicable_states.length > 0) {
-      const matchedStateIds = states
-        .filter(s => extracted.applicable_states!.some(
-          as => s.name.toLowerCase() === as.toLowerCase() || s.code.toLowerCase() === as.toLowerCase()
-        ))
-        .map(s => s.id)
-      if (matchedStateIds.length > 0) {
-        setSelectedStates(prev => {
-          const combined = new Set([...prev, ...matchedStateIds])
-          return Array.from(combined)
-        })
       }
     }
   }
@@ -271,16 +282,6 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
         const { data, error } = await supabase.from('exams').insert(payload).select().single()
         if (error) throw error
         examId = data.id
-      }
-
-      // Sync exam_states (skip if all-india)
-      if (examId) {
-        await supabase.from('exam_states').delete().eq('exam_id', examId)
-        if (!form.is_all_india && selectedStates.length > 0) {
-          await supabase.from('exam_states').insert(
-            selectedStates.map(state_id => ({ exam_id: examId!, state_id }))
-          )
-        }
       }
 
       // Sync exam_job_tags (upserting tags on-the-fly)
@@ -519,9 +520,42 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
         )}
       </div>
 
-      {/* Job Type Tags — Dynamic Pills Creator */}
-      <Field label="Job Type Tags">
-        <p className="text-xs text-[#5B6880] mb-2">Type a tag name and press Enter or click Add Tag (e.g. Apprentice, Police, Result).</p>
+      {/* Job Type & Status Tags — Dynamic Pills Creator */}
+      <Field label="Job Type & Status Tags">
+        <p className="text-xs text-[#5B6880] mb-2">
+          Add tags for job roles (e.g. Apprentice, Police, Clerk) and lifecycle status (Result Out, Admit Card Released).
+        </p>
+
+        {/* 1-Click Status Presets */}
+        <div className="mb-3">
+          <p className="text-[11px] font-bold text-[#1A3C6E] uppercase tracking-wider mb-1.5">
+            ⚡ Quick Status Presets (Click to toggle)
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {STATUS_TAG_PRESETS.map(preset => {
+              const active = postTags.some(t => t.name.toLowerCase() === preset.name.toLowerCase())
+              return (
+                <button
+                  key={preset.slug}
+                  type="button"
+                  onClick={() => handleToggleStatusTag(preset)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold transition-all border cursor-pointer ${
+                    active ? 'text-white' : 'bg-white hover:bg-gray-50'
+                  }`}
+                  style={
+                    active
+                      ? { backgroundColor: preset.color, borderColor: preset.color }
+                      : { borderColor: preset.color + '50', color: preset.color }
+                  }
+                >
+                  <span>{active ? '✓' : '+'}</span>
+                  <span>{preset.name}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
         <div className="flex gap-2 mb-3">
           <input
             type="text"
@@ -533,7 +567,7 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
                 handleAddPostTag()
               }
             }}
-            placeholder="Enter tag name…"
+            placeholder="Enter custom tag name (e.g. Engineer, Constable)…"
             className={`${inputCls} flex-1`}
           />
           <button
@@ -586,27 +620,6 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
           </div>
         </label>
       </Field>
-
-      {/* States multi-select — hidden when is_all_india */}
-      {!form.is_all_india && (
-        <Field label="Applicable States / UTs">
-          <div className="border border-gray-200 rounded-lg p-3 max-h-48 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {states.map(s => (
-              <label key={s.id} className="flex items-center gap-2 cursor-pointer text-sm">
-                <input
-                  type="checkbox"
-                  checked={selectedStates.includes(s.id)}
-                  onChange={() => toggleState(s.id)}
-                  className="accent-[#1A3C6E]"
-                />
-                <span className="text-[#0F1C30]">{s.name}</span>
-                <span className="text-gray-400 text-xs">({s.code})</span>
-              </label>
-            ))}
-          </div>
-          <p className="text-xs text-[#5B6880] mt-1">{selectedStates.length} state(s) selected</p>
-        </Field>
-      )}
 
       <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
         <Button type="button" variant="secondary" onClick={onCancel}>Cancel</Button>

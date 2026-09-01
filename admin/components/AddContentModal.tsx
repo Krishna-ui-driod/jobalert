@@ -28,9 +28,10 @@ interface ContentOption {
 
 const CONTENT_OPTIONS: ContentOption[] = [
   { value: 'new_exam',    label: 'New Exam / Recruitment', description: 'Add a new exam listing',                   icon: FileText },
-  { value: 'admit_card',  label: 'Admit Card',             description: 'Admit card available for download',        icon: Bell, dbType: 'admit_card' },
   { value: 'result',      label: 'Result',                 description: 'Result declared / scorecards available',   icon: Bell, dbType: 'result' },
+  { value: 'admit_card',  label: 'Admit Card',             description: 'Admit card available for download',        icon: Bell, dbType: 'admit_card' },
   { value: 'answer_key',  label: 'Answer Key',             description: 'Answer key released',                      icon: Bell, dbType: 'answer_key' },
+  { value: 'syllabus',    label: 'Syllabus',               description: 'Syllabus & exam pattern published',        icon: Bell, dbType: 'syllabus' },
 ]
 
 const STATUSES: ExamStatus[] = ['upcoming', 'active', 'closed', 'result_declared']
@@ -55,6 +56,71 @@ const INPUT_CLS = "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm te
 
 function slugify(s: string) {
   return s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}
+
+function getReleaseDateLabel(type: ContentType | null) {
+  switch (type) {
+    case 'result':
+      return 'Result Declared Date'
+    case 'admit_card':
+      return 'Admit Card Release Date'
+    case 'answer_key':
+      return 'Answer Key Release Date'
+    case 'syllabus':
+      return 'Syllabus Published Date'
+    default:
+      return 'Release Date'
+  }
+}
+
+function getActionLinkLabel(type: ContentType | null) {
+  switch (type) {
+    case 'result':
+      return 'Official Link (Result / Scorecard Source)'
+    case 'admit_card':
+      return 'Official Link (Admit Card / Hall Ticket Source)'
+    case 'answer_key':
+      return 'Official Link (Answer Key & Response Source)'
+    case 'syllabus':
+      return 'Official Link (Syllabus & Pattern Source)'
+    default:
+      return 'Official Link (Govt Source URL / Official PDF)'
+  }
+}
+
+function getActionLinkHint(type: ContentType | null) {
+  return 'Direct URL to official government portal or official PDF on govt servers. Users will link directly to official source.'
+}
+
+function shouldShowDeadline(type: ContentType | null) {
+  return type === 'admit_card' || type === 'answer_key'
+}
+
+function getDeadlineLabel(type: ContentType | null) {
+  if (type === 'admit_card') return 'Exam Date'
+  if (type === 'answer_key') return 'Objection Window Closes'
+  return 'Deadline Date'
+}
+
+function getDeadlineHint(type: ContentType | null) {
+  if (type === 'admit_card') return 'Optional — helps users know when the exam takes place'
+  if (type === 'answer_key') return 'Optional — last date/time to submit challenges or objections'
+  return 'Optional'
+}
+
+function getAdditionalDetailsPlaceholder(type: ContentType | null) {
+  switch (type) {
+    case 'result':
+      return 'e.g. cutoff marks by category (UR/OBC/SC/ST), merit list instructions, document verification schedule...'
+    case 'admit_card':
+      return 'e.g. exam center shift timings, mandatory ID documents to bring, reporting rules...'
+    case 'answer_key':
+      return 'e.g. objection fee per question, step-by-step challenge instructions...'
+    case 'syllabus':
+      return 'e.g. tier/stage-wise exam pattern, subject topics breakdown, marking scheme...'
+    default:
+      return 'e.g. cutoff marks, exam center instructions, objection fee, or any other relevant info not covered above'
+  }
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
@@ -108,7 +174,26 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
 
   const [notAnnouncedAppEnd, setNotAnnouncedAppEnd] = useState(false)
 
+  const STATUS_TAG_PRESETS = [
+    { name: 'Result Out',             slug: 'result-out',           color: '#059669' },
+    { name: 'Admit Card Released',    slug: 'admit-card-released',  color: '#2563EB' },
+    { name: 'Answer Key Released',    slug: 'answer-key-released',  color: '#7C3AED' },
+    { name: 'Syllabus Available',     slug: 'syllabus-available',   color: '#0891B2' },
+    { name: 'New Job',               slug: 'new-job',              color: '#FF7A00' },
+  ]
+
   const COLOR_PRESETS = ['#1A3C6E', '#FF7A00', '#059669', '#7C3AED', '#DC2626', '#DB2777', '#0284C7', '#D97706']
+
+  const handleToggleStatusTag = (preset: { name: string; slug: string; color: string }) => {
+    setPostTags(prev => {
+      const exists = prev.some(t => t.name.toLowerCase() === preset.name.toLowerCase())
+      if (exists) {
+        return prev.filter(t => t.name.toLowerCase() !== preset.name.toLowerCase())
+      } else {
+        return [...prev, { name: preset.name, color: preset.color }]
+      }
+    })
+  }
 
   const handleAddPostTag = () => {
     const trimmed = tagInput.trim()
@@ -132,8 +217,10 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
   const [showExamDropdown, setShowExamDropdown] = useState(false)
   const [selectedExam, setSelectedExam] = useState<{ id: string; title: string } | null>(null)
   const [notifTitle, setNotifTitle] = useState('')
-  const [notifLinkUrl, setNotifLinkUrl] = useState('')
-  const [notifDescription, setNotifDescription] = useState('')
+  const [notifReleaseDate, setNotifReleaseDate] = useState('')
+  const [notifActionLink, setNotifActionLink] = useState('')
+  const [notifDeadlineDate, setNotifDeadlineDate] = useState('')
+  const [notifAdditionalDetails, setNotifAdditionalDetails] = useState('')
   const [pdfFile, setPdfFile] = useState<File | null>(null)
 
   // ── Load reference data on mount ──
@@ -162,8 +249,10 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
     setSelectedExam(null)
     setExamSearch('')
     setNotifTitle('')
-    setNotifLinkUrl('')
-    setNotifDescription('')
+    setNotifReleaseDate('')
+    setNotifActionLink('')
+    setNotifDeadlineDate('')
+    setNotifAdditionalDetails('')
     setPdfFile(null)
     setShowExamDropdown(false)
   }, [])
@@ -193,8 +282,8 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
   const handleExamTitleChange = (v: string) =>
     setExamForm(f => ({ ...f, title: v, slug: slugify(v) }))
 
-  const handleAiExtract = (extracted: ExtractedPdfData, file: File) => {
-    setPdfFile(file)
+  const handleAiExtract = (extracted: ExtractedPdfData, file: File | null) => {
+    if (file) setPdfFile(file)
 
     const details = extracted.details || {}
     let formattedDescription = ''
@@ -262,10 +351,19 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
       setNotAnnouncedAppEnd(false)
     }
 
-    if (extracted.official_link) {
+    if (extracted.official_link || extracted.apply_link || extracted.direct_link) {
       setExamLinks(prev => {
-        if (prev.some(l => l.url === extracted.official_link)) return prev
-        return [{ label: 'Official Website / Apply Link', url: extracted.official_link! }, ...prev]
+        let updated = [...prev]
+        if (extracted.official_link && !updated.some(l => l.url === extracted.official_link)) {
+          updated = [{ label: 'Official Website', url: extracted.official_link! }, ...updated]
+        }
+        if (extracted.apply_link && !updated.some(l => l.url === extracted.apply_link)) {
+          updated = [{ label: 'Apply Online Link', url: extracted.apply_link! }, ...updated]
+        }
+        if (extracted.direct_link && !updated.some(l => l.url === extracted.direct_link)) {
+          updated = [{ label: 'Notification / Official PDF', url: extracted.direct_link! }, ...updated]
+        }
+        return updated
       })
     }
 
@@ -303,6 +401,51 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
     setSelectedStates(prev => prev.includes(id) ? prev.filter(s => s !== id) : [...prev, id])
 
   // ── Notification helpers ──
+  const handleNotifAiExtract = (extracted: ExtractedPdfData, file: File | null) => {
+    if (file) setPdfFile(file)
+    if (extracted.title) setNotifTitle(extracted.title)
+    if (extracted.direct_link || extracted.official_link) {
+      setNotifActionLink(extracted.direct_link || extracted.official_link || '')
+    }
+
+    if (extracted.application_start) {
+      setNotifReleaseDate(formatToIsoDate(extracted.application_start) || '')
+    }
+
+    if (extracted.exam_date) {
+      setNotifDeadlineDate(formatToIsoDate(extracted.exam_date) || '')
+    } else if (extracted.application_end) {
+      setNotifDeadlineDate(formatToIsoDate(extracted.application_end) || '')
+    }
+
+    // Auto format description markdown
+    let formattedDesc = ''
+    const d = extracted.details || {}
+    if (d.overview) formattedDesc += `## Overview\n${d.overview}\n\n`
+    if (d.important_dates_note) formattedDesc += `## Important Dates & Timelines\n${ensureValidMarkdownTable(d.important_dates_note)}\n\n`
+    if (d.cutoff_details) formattedDesc += `## Category-Wise Cut-Off Marks\n${ensureValidMarkdownTable(d.cutoff_details)}\n\n`
+    if (d.exam_pattern) formattedDesc += `## Exam Pattern & Scheme\n${ensureValidMarkdownTable(d.exam_pattern)}\n\n`
+    if (d.instructions) formattedDesc += `## Instructions for Candidates\n${d.instructions}\n\n`
+    if (d.application_fee) formattedDesc += `## Fee Details\n${ensureValidMarkdownTable(d.application_fee)}\n\n`
+    if (d.selection_process) formattedDesc += `## Selection Process & Guidelines\n${d.selection_process}\n\n`
+    if (d.eligibility) formattedDesc += `## Syllabus & Topics Breakdown\n${d.eligibility}\n\n`
+
+    if (formattedDesc.trim()) {
+      setNotifAdditionalDetails(formattedDesc.trim())
+    }
+
+    // Auto match linked exam if not selected yet
+    if (!selectedExam && (extracted.linked_exam_hint || extracted.title)) {
+      const hint = (extracted.linked_exam_hint || extracted.title || '').toLowerCase()
+      const words = hint.replace(/[^\w\s]/g, ' ').split(/\s+/).filter(w => w.length > 2)
+      const matched = allExams.find(ex => {
+        const exTitle = ex.title.toLowerCase()
+        return words.some(w => exTitle.includes(w))
+      })
+      if (matched) setSelectedExam(matched)
+    }
+  }
+
   const filteredExams = allExams.filter(e =>
     e.title.toLowerCase().includes(examSearch.toLowerCase())
   )
@@ -393,6 +536,19 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
             validLinks.map((l, i) => ({ exam_id: examId, label: l.label.trim(), url: l.url.trim(), display_order: i }))
           )
         }
+
+        // Non-blocking broadcast to Telegram Channel
+        fetch('/api/telegram-broadcast', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contentType: 'new_exam',
+            exam: {
+              ...payload,
+              official_link: validLinks[0]?.url || null,
+            },
+          }),
+        }).catch((err) => console.warn('[Telegram Broadcast] Background trigger error:', err))
       } else {
         // ──── Save notification ────
         if (!selectedExam) {
@@ -402,26 +558,51 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
         const option = CONTENT_OPTIONS.find(o => o.value === contentType)
         const dbType = option?.dbType ?? 'new_job'
 
-        let pdf_url: string | null = null
-        if (pdfFile) {
-          const path = `notifications/${Date.now()}-${pdfFile.name}`
-          const { error: uploadErr } = await supabase.storage
-            .from('pdfs').upload(path, pdfFile, { upsert: true })
-          if (uploadErr) throw uploadErr
-          const { data: urlData } = supabase.storage.from('pdfs').getPublicUrl(path)
-          pdf_url = urlData.publicUrl
-        }
+        // We do not host copyrighted PDFs on Supabase Storage; we link directly to official source
+        const pdf_url: string | null = null
 
-        const { error: insertErr } = await supabase.from('notifications').insert({
+        const releaseDateIso = notifReleaseDate ? formatToIsoDate(notifReleaseDate) : null
+        const deadlineDateIso = (shouldShowDeadline(contentType) && notifDeadlineDate) ? formatToIsoDate(notifDeadlineDate) : null
+
+        const notifPayload: Record<string, any> = {
           exam_id: selectedExam.id,
           type: dbType,
           title: notifTitle,
           pdf_url,
-          link_url: notifLinkUrl.trim() || null,
-          description: notifDescription.trim() || null,
+          link_url: notifActionLink.trim() || null,
+          action_link: notifActionLink.trim() || null,
+          description: notifAdditionalDetails.trim() || null,
+          additional_details: notifAdditionalDetails.trim() || null,
+          release_date: releaseDateIso,
+          deadline_date: deadlineDateIso,
           published_at: new Date().toISOString(),
-        })
-        if (insertErr) throw insertErr
+        }
+
+        let insertRes = await supabase.from('notifications').insert(notifPayload)
+        // Graceful fallback if new columns are not yet in DB schema cache
+        if (insertRes.error && (insertRes.error.message?.includes('release_date') || insertRes.error.message?.includes('action_link') || insertRes.error.code === '42703')) {
+          console.warn('[JobAlert] Typed columns missing in DB, falling back to standard columns')
+          delete notifPayload.release_date
+          delete notifPayload.action_link
+          delete notifPayload.deadline_date
+          delete notifPayload.additional_details
+          insertRes = await supabase.from('notifications').insert(notifPayload)
+        }
+
+        if (insertRes.error) throw insertRes.error
+
+        // Non-blocking broadcast to Telegram Channel
+        fetch('/api/telegram-broadcast', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contentType,
+            notification: {
+              ...notifPayload,
+              linked_exam_title: selectedExam.title,
+            },
+          }),
+        }).catch((err) => console.warn('[Telegram Broadcast] Background trigger error:', err))
       }
 
       setSuccess(true)
@@ -662,9 +843,42 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
                   )}
                 </div>
 
-                {/* Job Type Tags — Dynamic Pills Creator */}
-                <Field label="Job Type Tags">
-                  <p className="text-xs text-[#5B6880] mb-2">Type a tag name and press Enter or click Add Tag (e.g. Apprentice, Police, Result).</p>
+                {/* Job Type & Status Tags — Dynamic Pills Creator */}
+                <Field label="Job Type & Status Tags">
+                  <p className="text-xs text-[#5B6880] mb-2">
+                    Add tags for job roles (e.g. Apprentice, Police, Clerk) and lifecycle status (Result Out, Admit Card Released).
+                  </p>
+
+                  {/* 1-Click Status Presets */}
+                  <div className="mb-3">
+                    <p className="text-[11px] font-bold text-[#1A3C6E] uppercase tracking-wider mb-1.5">
+                      ⚡ Quick Status Presets (Click to toggle)
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {STATUS_TAG_PRESETS.map(preset => {
+                        const active = postTags.some(t => t.name.toLowerCase() === preset.name.toLowerCase())
+                        return (
+                          <button
+                            key={preset.slug}
+                            type="button"
+                            onClick={() => handleToggleStatusTag(preset)}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold transition-all border cursor-pointer ${
+                              active ? 'text-white' : 'bg-white hover:bg-gray-50'
+                            }`}
+                            style={
+                              active
+                                ? { backgroundColor: preset.color, borderColor: preset.color }
+                                : { borderColor: preset.color + '50', color: preset.color }
+                            }
+                          >
+                            <span>{active ? '✓' : '+'}</span>
+                            <span>{preset.name}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
                   <div className="flex gap-2 mb-3">
                     <input
                       type="text"
@@ -676,7 +890,7 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
                           handleAddPostTag()
                         }
                       }}
-                      placeholder="Enter tag name…"
+                      placeholder="Enter custom tag name (e.g. Engineer, Constable)…"
                       className={`${INPUT_CLS} flex-1`}
                     />
                     <button
@@ -756,6 +970,12 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
             {/* ── Notification form fields ── */}
             {isNotifFlow && (
               <>
+                <PdfAiExtractor
+                  onExtract={handleNotifAiExtract}
+                  disabled={loading}
+                  contentType={contentType || 'result'}
+                />
+
                 {/* Linked exam (required) */}
                 <Field label="Linked Exam" required hint="Select which exam this notification is for">
                   <div className="relative">
@@ -801,45 +1021,60 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
                   </div>
                 </Field>
 
-                {/* Title */}
+                {/* 2. Title */}
                 <Field label="Notification Title" required>
                   <input
                     value={notifTitle}
                     onChange={e => setNotifTitle(e.target.value)}
                     required
-                    placeholder={`${CONTENT_OPTIONS.find(o => o.value === contentType)?.label} — enter details`}
+                    placeholder={`${CONTENT_OPTIONS.find(o => o.value === contentType)?.label} — enter official title`}
                     className={INPUT_CLS}
                   />
                 </Field>
 
-                {/* Direct Link URL */}
-                <Field label="Direct Link / Website URL" hint="Optional — direct website link to check result, download admit card, or view answer key">
+                {/* 3. Release Date */}
+                <Field label={getReleaseDateLabel(contentType)} hint="When this update was officially published / declared">
+                  <input
+                    type="date"
+                    value={notifReleaseDate}
+                    onChange={e => setNotifReleaseDate(e.target.value)}
+                    className={INPUT_CLS}
+                  />
+                </Field>
+
+                {/* 4. Action Link / Official Govt Source Link */}
+                <Field label={getActionLinkLabel(contentType)} hint={getActionLinkHint(contentType)}>
                   <input
                     type="url"
-                    value={notifLinkUrl}
-                    onChange={e => setNotifLinkUrl(e.target.value)}
-                    placeholder="https://ssc.gov.in/result"
+                    value={notifActionLink}
+                    onChange={e => setNotifActionLink(e.target.value)}
+                    placeholder="https://ssc.gov.in/result (paste official government URL or official PDF source)"
                     className={INPUT_CLS}
                   />
                 </Field>
 
-                {/* Description / Instructions */}
-                <Field label="Description / Details" hint="Optional — write details, instructions, or cut-off info for users">
-                  <textarea
-                    value={notifDescription}
-                    onChange={e => setNotifDescription(e.target.value)}
-                    placeholder="Write details, cut-off info, or instructions for users..."
-                    className={`${INPUT_CLS} min-h-24 resize-y`}
-                  />
-                </Field>
+                {/* 5. Deadline Date (conditionally shown for Admit Card & Answer Key) */}
+                {shouldShowDeadline(contentType) && (
+                  <Field label={getDeadlineLabel(contentType)} hint={getDeadlineHint(contentType)}>
+                    <input
+                      type="date"
+                      value={notifDeadlineDate}
+                      onChange={e => setNotifDeadlineDate(e.target.value)}
+                      className={INPUT_CLS}
+                    />
+                  </Field>
+                )}
 
-                {/* PDF */}
-                <Field label="PDF Attachment" hint="Optional — attach an official PDF document">
-                  <input
-                    type="file"
-                    accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.txt,.rtf,image/*"
-                    onChange={e => setPdfFile(e.target.files?.[0] ?? null)}
-                    className="w-full text-sm text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#EEF2F8] file:text-[#1A3C6E] hover:file:bg-[#1A3C6E] hover:file:text-white transition-all"
+                {/* 6. Additional Details / Instructions (Markdown) */}
+                <Field
+                  label="Additional Details (optional)"
+                  hint="Free-form Markdown box for cutoff marks, exam center instructions, objection fee, or other specific details"
+                >
+                  <textarea
+                    value={notifAdditionalDetails}
+                    onChange={e => setNotifAdditionalDetails(e.target.value)}
+                    placeholder={getAdditionalDetailsPlaceholder(contentType)}
+                    className={`${INPUT_CLS} min-h-28 resize-y`}
                   />
                 </Field>
               </>

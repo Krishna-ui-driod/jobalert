@@ -3,16 +3,15 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
-  LayoutDashboard, FileText, Bell, Users, Settings, LogOut, ChevronRight, Plus, Menu, X
+  LayoutDashboard, FileText, Bell, Users, Settings, LogOut, ChevronRight, Plus, Menu, X, TrendingUp
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import AddContentModal from './AddContentModal'
 
 const NAV = [
-  { href: '/admin/dashboard',   label: 'Dashboard',   icon: LayoutDashboard },
-  { href: '/admin/exams',       label: 'Listings',    icon: FileText },
-  { href: '/admin/subscribers', label: 'Subscribers', icon: Users },
-  { href: '/admin/settings',    label: 'Settings',    icon: Settings },
+  { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/admin/analytics', label: 'Analytics', icon: TrendingUp },
+  { href: '/admin/settings',  label: 'Settings',  icon: Settings },
 ]
 
 export default function Sidebar() {

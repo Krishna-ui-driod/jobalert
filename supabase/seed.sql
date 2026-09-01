@@ -176,7 +176,7 @@ INSERT INTO notifications (exam_id, type, title, pdf_url, published_at) VALUES
 
 
 -- ─────────────────────────────────────────────────────────────────────────────
--- 5. JOB TYPE TAGS
+-- 5. JOB TYPE & STATUS TAGS
 -- ─────────────────────────────────────────────────────────────────────────────
 INSERT INTO job_tags (id, name, slug, color) VALUES
   ('31111111-0000-0000-0000-000000000001', 'Constable',             'constable',             '#2563EB'),
@@ -188,6 +188,13 @@ INSERT INTO job_tags (id, name, slug, color) VALUES
   ('31111111-0000-0000-0000-000000000007', 'Probationary Officer',  'probationary-officer',  '#EA580C'),
   ('31111111-0000-0000-0000-000000000008', 'Specialist Officer',    'specialist-officer',    '#D946EF'),
   ('31111111-0000-0000-0000-000000000009', 'Gramin Dak Sevak (GDS)', 'gramin-dak-sevak',     '#CA8A04'),
-  ('31111111-0000-0000-0000-000000000010', 'Anganwadi Worker',      'anganwadi-worker',      '#E11D48')
-ON CONFLICT (slug) DO NOTHING;
+  ('31111111-0000-0000-0000-000000000010', 'Anganwadi Worker',      'anganwadi-worker',      '#E11D48'),
+  ('31111111-0000-0000-0000-000000000011', 'New Job',               'new-job',              '#FF7A00'),
+  ('31111111-0000-0000-0000-000000000012', 'Result Out',             'result-out',           '#059669'),
+  ('31111111-0000-0000-0000-000000000013', 'Admit Card Released',    'admit-card-released',  '#2563EB'),
+  ('31111111-0000-0000-0000-000000000014', 'Answer Key Released',    'answer-key-released',  '#7C3AED'),
+  ('31111111-0000-0000-0000-000000000015', 'Syllabus Available',     'syllabus-available',   '#0891B2')
+ON CONFLICT (slug) DO UPDATE
+SET name = EXCLUDED.name, color = EXCLUDED.color;
 -- =============================================================================
+

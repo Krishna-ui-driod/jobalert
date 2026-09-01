@@ -1,6 +1,7 @@
 'use client'
 export const dynamic = 'force-dynamic'
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 
 export default function LoginPage() {
@@ -9,6 +10,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const supabase = createClient()
+  const router = useRouter()
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -34,8 +36,14 @@ export default function LoginPage() {
         return
       }
 
-      // Successful login: Navigate to dashboard
-      window.location.href = '/admin/dashboard'
+      // Successful login — give the browser a tick to flush the session
+      // cookie set by Supabase, then do a full router refresh so middleware
+      // picks up the new session before pushing to the dashboard.
+      router.refresh()
+      // Small delay to let the cookie propagate before navigation
+      setTimeout(() => {
+        router.push('/admin/dashboard')
+      }, 100)
     } catch (err: any) {
       console.error('Unexpected login exception:', err)
       setError(err.message || 'Connection timeout or network error occurred. Please try again.')

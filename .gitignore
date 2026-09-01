@@ -6,3 +6,7 @@ admin/.next
 .env.local
 admin/.env.local
 .DS_Store
+
+# Runtime AI settings — written by admin UI, may contain API keys
+admin/data/ai_settings.json
+data/ai_settings.json

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import Modal from '@/components/ui/Modal'
-import { Copy, Check, Share2, Send, ExternalLink, Sparkles, MessageCircle } from 'lucide-react'
+import { Copy, Check, Share2, Send, ExternalLink, Sparkles, MessageCircle, Globe } from 'lucide-react'
 import { UnifiedListing } from './exams/ExamsTable'
 
 interface SocialShareModalProps {
@@ -11,83 +11,155 @@ interface SocialShareModalProps {
   listing: UnifiedListing | null
 }
 
-export function generateSocialPostText(listing: UnifiedListing): string {
+export type ShareLang = 'hi' | 'en'
+
+export function generateSocialPostText(listing: UnifiedListing, lang: ShareLang = 'hi'): string {
   const domain = 'https://jobalety.me'
-  
+
   if (listing.source === 'exam' && listing.originalExam) {
     const e = listing.originalExam
     const examUrl = `${domain}/exam/${e.slug}`
-    
-    const lines = [
-      `🚨 NEW RECRUITMENT NOTIFICATION 🚨`,
-      ``,
-      `📌 Job Title: ${e.title}`,
-    ]
-    
-    if (e.department) lines.push(`🏢 Department: ${e.department}`)
-    if (e.qualification) lines.push(`🎓 Qualification: ${e.qualification}`)
-    if (e.age_limit) lines.push(`🔞 Age Limit: ${e.age_limit}`)
-    if (e.application_end) lines.push(`📅 Last Date to Apply: ${e.application_end}`)
-    
-    lines.push(
-      ``,
-      `👇 Read Full Details & Apply Online:`,
-      `${examUrl}`,
-      ``,
-      `━━━━━━━━━━━━━━━━━━━`,
-      `📢 Share with friends & Join for Daily Sarkari Job Alerts!`,
-      `#SarkariNaukri #GovtJobs #JobAlert`
-    )
-    
-    return lines.join('\n')
+
+    if (lang === 'hi') {
+      const lines = [
+        `🚨 नई सरकारी भर्ती नोटिफिकेशन 🚨`,
+        ``,
+        `📌 पद का नाम: ${e.title}`,
+      ]
+
+      if (e.department) lines.push(`🏢 विभाग: ${e.department}`)
+      if (e.qualification) lines.push(`🎓 योग्यता: ${e.qualification}`)
+      if (e.age_limit) lines.push(`🔞 आयु सीमा: ${e.age_limit}`)
+      if (e.application_end) lines.push(`📅 आवेदन की अंतिम तिथि: ${e.application_end}`)
+
+      lines.push(
+        ``,
+        `👇 पूरी जानकारी देखें और ऑनलाइन आवेदन करें:`,
+        `${examUrl}`,
+        ``,
+        `━━━━━━━━━━━━━━━━━━━`,
+        `📢 दोस्तों के साथ शेयर करें और रोजाना Sarkari Job Alerts पाएं!`,
+        `#सरकारी_नौकरी #SarkariNaukri #GovtJobs #JobAlert`
+      )
+
+      return lines.join('\n')
+    } else {
+      const lines = [
+        `🚨 NEW RECRUITMENT NOTIFICATION 🚨`,
+        ``,
+        `📌 Job Title: ${e.title}`,
+      ]
+
+      if (e.department) lines.push(`🏢 Department: ${e.department}`)
+      if (e.qualification) lines.push(`🎓 Qualification: ${e.qualification}`)
+      if (e.age_limit) lines.push(`🔞 Age Limit: ${e.age_limit}`)
+      if (e.application_end) lines.push(`📅 Last Date to Apply: ${e.application_end}`)
+
+      lines.push(
+        ``,
+        `👇 Read Full Details & Apply Online:`,
+        `${examUrl}`,
+        ``,
+        `━━━━━━━━━━━━━━━━━━━`,
+        `📢 Share with friends & Join for Daily Sarkari Job Alerts!`,
+        `#SarkariNaukri #GovtJobs #JobAlert`
+      )
+
+      return lines.join('\n')
+    }
   } else if (listing.originalNotif) {
     const n = listing.originalNotif
     const typeUpper = (n.type || '').toUpperCase().replace('_', ' ')
-    const icon = n.type === 'result' ? '✅' : n.type === 'admit_card' ? '📄' : n.type === 'answer_key' ? '🔑' : '📢'
-    
     const examSlug = (n.exams as any)?.slug
     const itemUrl = examSlug ? `${domain}/exam/${examSlug}` : (n.link_url || n.pdf_url || domain)
-    
-    const lines = [
-      `🚨 ${icon} OFFICIAL ${typeUpper} OUT! 🚨`,
-      ``,
-      `📌 Title: ${n.title}`,
-    ]
-    
-    if ((n.exams as any)?.title) {
-      lines.push(`🏢 Exam: ${(n.exams as any).title}`)
+
+    if (lang === 'hi') {
+      let icon = '📢'
+      let titleHi = 'महत्वपूर्ण सूचना जारी!'
+
+      if (n.type === 'result') {
+        icon = '✅'
+        titleHi = 'नया रिजल्ट जारी! (RESULT OUT)'
+      } else if (n.type === 'admit_card') {
+        icon = '📄'
+        titleHi = 'एडमिट कार्ड जारी! (ADMIT CARD OUT)'
+      } else if (n.type === 'answer_key') {
+        icon = '🔑'
+        titleHi = 'आंसर की जारी! (ANSWER KEY OUT)'
+      }
+
+      const lines = [
+        `🚨 ${icon} ${titleHi} 🚨`,
+        ``,
+        `📌 शीर्षक: ${n.title}`,
+      ]
+
+      if ((n.exams as any)?.title) {
+        lines.push(`🏢 संबंधित परीक्षा: ${(n.exams as any).title}`)
+      }
+      if (n.description) {
+        const cleanDesc = n.description.replace(/\\n/g, ' ').substring(0, 150)
+        lines.push(`📝 विवरण: ${cleanDesc}${n.description.length > 150 ? '...' : ''}`)
+      }
+
+      lines.push(
+        ``,
+        `👇 डायरेक्ट लिंक और पूरी जानकारी:`,
+        `${itemUrl}`,
+        ``,
+        `━━━━━━━━━━━━━━━━━━━`,
+        `📢 दोस्तों के साथ शेयर करें और रोजाना Sarkari Job Alerts पाएं!`,
+        `#SarkariResult #SarkariNaukri #JobAlert`
+      )
+
+      return lines.join('\n')
+    } else {
+      const icon = n.type === 'result' ? '✅' : n.type === 'admit_card' ? '📄' : n.type === 'answer_key' ? '🔑' : '📢'
+
+      const lines = [
+        `🚨 ${icon} OFFICIAL ${typeUpper} OUT! 🚨`,
+        ``,
+        `📌 Title: ${n.title}`,
+      ]
+
+      if ((n.exams as any)?.title) {
+        lines.push(`🏢 Exam: ${(n.exams as any).title}`)
+      }
+      if (n.description) {
+        const cleanDesc = n.description.replace(/\\n/g, ' ').substring(0, 150)
+        lines.push(`📝 Info: ${cleanDesc}${n.description.length > 150 ? '...' : ''}`)
+      }
+
+      lines.push(
+        ``,
+        `👇 Direct Link & Details:`,
+        `${itemUrl}`,
+        ``,
+        `━━━━━━━━━━━━━━━━━━━`,
+        `📢 Share with friends & Join for Daily Sarkari Job Alerts!`,
+        `#SarkariNaukri #JobAlert`
+      )
+
+      return lines.join('\n')
     }
-    if (n.description) {
-      const cleanDesc = n.description.replace(/\\n/g, ' ').substring(0, 150)
-      lines.push(`📝 Info: ${cleanDesc}${n.description.length > 150 ? '...' : ''}`)
-    }
-    
-    lines.push(
-      ``,
-      `👇 Direct Link & Details:`,
-      `${itemUrl}`,
-      ``,
-      `━━━━━━━━━━━━━━━━━━━`,
-      `📢 Share with friends & Join for Daily Sarkari Job Alerts!`,
-      `#SarkariNaukri #JobAlert`
-    )
-    
-    return lines.join('\n')
   }
-  
-  return `🚨 ${listing.title}\n\n👇 Read Details:\n${domain}`
+
+  return lang === 'hi'
+    ? `🚨 ${listing.title}\n\n👇 पूरी जानकारी देखें:\n${domain}`
+    : `🚨 ${listing.title}\n\n👇 Read Details:\n${domain}`
 }
 
 export default function SocialShareModal({ open, onClose, listing }: SocialShareModalProps) {
+  const [lang, setLang] = useState<ShareLang>('hi')
   const [postText, setPostText] = useState('')
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     if (listing) {
-      setPostText(generateSocialPostText(listing))
+      setPostText(generateSocialPostText(listing, lang))
       setCopied(false)
     }
-  }, [listing])
+  }, [listing, lang])
 
   if (!listing) return null
 
@@ -115,34 +187,72 @@ export default function SocialShareModal({ open, onClose, listing }: SocialShare
     <Modal
       open={open}
       onClose={onClose}
-      title="📢 Social Media Post Generator"
+      title="📢 Social Media Post Generator (Hindi / English)"
       width="max-w-xl"
     >
       <div className="space-y-4">
-        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 rounded-xl p-3.5 flex items-start gap-3">
-          <div className="w-8 h-8 rounded-lg bg-[#1A3C6E] text-white flex items-center justify-center flex-shrink-0 font-bold text-xs mt-0.5">
+        {/* Info Header */}
+        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 rounded-xl p-3 flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-[#1A3C6E] text-white flex items-center justify-center flex-shrink-0 font-bold text-xs">
             <Sparkles size={16} />
           </div>
           <div>
             <p className="text-xs font-bold text-[#0F1C30]">
-              Ready-to-Post Social Media Notification
+              Social Media Notification Post Generator
             </p>
-            <p className="text-xs text-[#5B6880] mt-0.5">
-              Copy this formatted message and post directly to Telegram, WhatsApp, Twitter, or Instagram. Includes direct page link: <code className="bg-white/80 px-1 py-0.5 rounded text-blue-700 font-mono text-[11px]">https://jobalety.me/exam/...</code>
+            <p className="text-[11px] text-[#5B6880]">
+              Direct copy text for WhatsApp, Telegram, Instagram &amp; Twitter.
             </p>
+          </div>
+        </div>
+
+        {/* Prominent Language Switcher Bar */}
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
+            <Globe size={15} className="text-[#FF7A00]" /> Choose Post Language:
+          </span>
+          <div className="flex items-center gap-1.5 bg-white p-1 rounded-lg border border-amber-200 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setLang('hi')}
+              className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1 ${
+                lang === 'hi'
+                  ? 'bg-[#FF7A00] text-white shadow-xs scale-[1.02]'
+                  : 'text-gray-700 hover:bg-gray-100'
+              }`}
+            >
+              <span>🇮🇳</span> हिंदी (Hindi)
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1 ${
+                lang === 'en'
+                  ? 'bg-[#1A3C6E] text-white shadow-xs scale-[1.02]'
+                  : 'text-gray-700 hover:bg-gray-100'
+              }`}
+            >
+              <span>🇬🇧</span> English
+            </button>
           </div>
         </div>
 
         {/* Editable Text Area */}
         <div>
-          <label className="block text-xs font-bold text-[#0F1C30] uppercase tracking-wider mb-1.5">
-            Post Preview &amp; Editor
-          </label>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="block text-xs font-bold text-[#0F1C30] uppercase tracking-wider">
+              POST PREVIEW &amp; EDITOR
+            </label>
+            <span className="text-[11px] font-bold text-[#FF7A00]">
+              {lang === 'hi' ? '🇮🇳 Hindi Post Active' : '🇬🇧 English Post Active'}
+            </span>
+          </div>
+
           <textarea
             value={postText}
             onChange={(e) => setPostText(e.target.value)}
-            rows={10}
-            className="w-full border border-gray-200 rounded-xl p-3.5 text-xs text-[#0F1C30] font-mono leading-relaxed outline-none focus:border-[#1A3C6E] focus:ring-2 focus:ring-[#1A3C6E]/10 bg-gray-50/50"
+            rows={11}
+            className="w-full border border-gray-200 rounded-xl p-3.5 text-xs text-[#0F1C30] font-sans leading-relaxed outline-none focus:border-[#1A3C6E] focus:ring-2 focus:ring-[#1A3C6E]/10 bg-gray-50/50"
           />
         </div>
 
@@ -158,7 +268,7 @@ export default function SocialShareModal({ open, onClose, listing }: SocialShare
             }`}
           >
             {copied ? <Check size={16} /> : <Copy size={16} />}
-            <span>{copied ? 'Copied to Clipboard! ✓' : '📋 Copy Post Text'}</span>
+            <span>{copied ? 'Copied to Clipboard! ✓' : '📋 Copy Hindi Post Text'}</span>
           </button>
 
           {/* Social Quick Share Links */}
@@ -167,31 +277,31 @@ export default function SocialShareModal({ open, onClose, listing }: SocialShare
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 bg-[#25D366] hover:bg-[#20bd5a] text-white px-3 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm"
+              className="flex items-center gap-1.5 bg-[#25D366] hover:bg-[#20bd5a] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm"
               title="Share to WhatsApp"
             >
               <MessageCircle size={15} />
-              <span className="hidden sm:inline">WhatsApp</span>
+              <span>WhatsApp</span>
             </a>
             <a
               href={telegramUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 bg-[#229ED9] hover:bg-[#1d8cb0] text-white px-3 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm"
+              className="flex items-center gap-1.5 bg-[#229ED9] hover:bg-[#1d8cb0] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm"
               title="Share to Telegram"
             >
               <Send size={15} />
-              <span className="hidden sm:inline">Telegram</span>
+              <span>Telegram</span>
             </a>
             <a
               href={twitterUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 bg-[#1DA1F2] hover:bg-[#1a91da] text-white px-3 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm"
+              className="flex items-center gap-1.5 bg-[#1DA1F2] hover:bg-[#1a91da] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm"
               title="Share to Twitter / X"
             >
               <Share2 size={15} />
-              <span className="hidden sm:inline">X / Twitter</span>
+              <span className="hidden sm:inline">X</span>
             </a>
           </div>
         </div>

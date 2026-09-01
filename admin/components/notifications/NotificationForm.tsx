@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/client'
 import { Exam, Notification, NotificationType } from '@/lib/types'
 import Button from '@/components/ui/Button'
 import { Send, Search } from 'lucide-react'
+import PdfAiExtractor, { ExtractedPdfData } from '@/components/exams/PdfAiExtractor'
 
 const NOTIFICATION_TYPES: { value: NotificationType; label: string }[] = [
   { value: 'new_job',    label: 'New Job / Recruitment' },
@@ -29,8 +30,10 @@ export default function NotificationForm({ notification, onSuccess, onCancel }: 
   )
   const [type, setType] = useState<NotificationType>(notification?.type ?? 'new_job')
   const [title, setTitle] = useState(notification?.title ?? '')
-  const [linkUrl, setLinkUrl] = useState(notification?.link_url ?? '')
-  const [description, setDescription] = useState(notification?.description ?? '')
+  const [releaseDate, setReleaseDate] = useState(notification?.release_date ?? '')
+  const [actionLink, setActionLink] = useState(notification?.action_link ?? notification?.link_url ?? '')
+  const [deadlineDate, setDeadlineDate] = useState(notification?.deadline_date ?? '')
+  const [additionalDetails, setAdditionalDetails] = useState(notification?.additional_details ?? notification?.description ?? '')
   const [pdfFile, setPdfFile] = useState<File | null>(null)
   const [currentPdfUrl, setCurrentPdfUrl] = useState<string | null>(notification?.pdf_url ?? null)
   const [loading, setLoading] = useState(false)
@@ -49,6 +52,65 @@ export default function NotificationForm({ notification, onSuccess, onCancel }: 
     e.title.toLowerCase().includes(examSearch.toLowerCase())
   )
 
+  const handleAiExtract = (extracted: ExtractedPdfData, file: File | null) => {
+    if (file) setPdfFile(file)
+    if (extracted.title) setTitle(extracted.title)
+    if (extracted.direct_link || extracted.official_link) {
+      setActionLink(extracted.direct_link || extracted.official_link || '')
+    }
+
+    if (extracted.application_start) {
+      setReleaseDate(extracted.application_start.substring(0, 10))
+    }
+
+    if (extracted.exam_date) {
+      setDeadlineDate(extracted.exam_date.substring(0, 10))
+    } else if (extracted.application_end) {
+      setDeadlineDate(extracted.application_end.substring(0, 10))
+    }
+
+    // Auto-detect notification type if current type is default
+    if (type === 'new_job') {
+      const lower = (extracted.title || '').toLowerCase()
+      if (lower.includes('result') || lower.includes('merit list') || lower.includes('cut off') || lower.includes('cut-off')) {
+        setType('result')
+      } else if (lower.includes('admit card') || lower.includes('hall ticket') || lower.includes('call letter')) {
+        setType('admit_card')
+      } else if (lower.includes('answer key') || lower.includes('response sheet') || lower.includes('objection')) {
+        setType('answer_key')
+      } else if (lower.includes('syllabus') || lower.includes('exam pattern')) {
+        setType('syllabus')
+      }
+    }
+
+    // Auto format description markdown
+    let formattedDesc = ''
+    const d = extracted.details || {}
+    if (d.overview) formattedDesc += `## Overview\n${d.overview}\n\n`
+    if (d.important_dates_note) formattedDesc += `## Important Dates & Timelines\n${d.important_dates_note}\n\n`
+    if (d.cutoff_details) formattedDesc += `## Category-Wise Cut-Off Marks\n${d.cutoff_details}\n\n`
+    if (d.exam_pattern) formattedDesc += `## Exam Pattern & Scheme\n${d.exam_pattern}\n\n`
+    if (d.instructions) formattedDesc += `## Instructions for Candidates\n${d.instructions}\n\n`
+    if (d.application_fee) formattedDesc += `## Fee Details\n${d.application_fee}\n\n`
+    if (d.selection_process) formattedDesc += `## Selection Process & Guidelines\n${d.selection_process}\n\n`
+    if (d.eligibility) formattedDesc += `## Eligibility & Syllabus\n${d.eligibility}\n\n`
+
+    if (formattedDesc.trim()) {
+      setAdditionalDetails(formattedDesc.trim())
+    }
+
+    // Auto match linked exam if not selected yet
+    if (!selectedExam && (extracted.linked_exam_hint || extracted.title)) {
+      const hint = (extracted.linked_exam_hint || extracted.title || '').toLowerCase()
+      const words = hint.replace(/[^\w\s]/g, ' ').split(/\s+/).filter(w => w.length > 2)
+      const matched = exams.find(ex => {
+        const exTitle = ex.title.toLowerCase()
+        return words.some(w => exTitle.includes(w))
+      })
+      if (matched) setSelectedExam(matched)
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
@@ -56,40 +118,68 @@ export default function NotificationForm({ notification, onSuccess, onCancel }: 
     setSuccess(false)
 
     try {
-      let pdf_url: string | null = currentPdfUrl
+      // We do not host copyrighted PDFs on Supabase Storage; we link directly to official sources
+      const pdf_url: string | null = currentPdfUrl
 
-      // Upload PDF if provided
-      if (pdfFile) {
-        const path = `notifications/${Date.now()}-${pdfFile.name}`
-        const { error: uploadError } = await supabase.storage
-          .from('pdfs')
-          .upload(path, pdfFile, { upsert: true })
-        if (uploadError) throw uploadError
-        const { data: urlData } = supabase.storage.from('pdfs').getPublicUrl(path)
-        pdf_url = urlData.publicUrl
-      }
+      const showDeadline = type === 'admit_card' || type === 'answer_key'
 
-      const notifPayload = {
+      const notifPayload: Record<string, any> = {
         exam_id: selectedExam?.id ?? null,
         type,
         title,
         pdf_url,
-        link_url: linkUrl.trim() || null,
-        description: description.trim() || null,
+        link_url: actionLink.trim() || null,
+        action_link: actionLink.trim() || null,
+        description: additionalDetails.trim() || null,
+        additional_details: additionalDetails.trim() || null,
+        release_date: releaseDate ? releaseDate : null,
+        deadline_date: (showDeadline && deadlineDate) ? deadlineDate : null,
       }
 
       if (notification?.id) {
-        const { error: updateError } = await supabase
+        let updateRes = await supabase
           .from('notifications')
           .update(notifPayload)
           .eq('id', notification.id)
-        if (updateError) throw updateError
+
+        if (updateRes.error && (updateRes.error.message?.includes('release_date') || updateRes.error.message?.includes('action_link') || updateRes.error.code === '42703')) {
+          delete notifPayload.release_date
+          delete notifPayload.action_link
+          delete notifPayload.deadline_date
+          delete notifPayload.additional_details
+          updateRes = await supabase.from('notifications').update(notifPayload).eq('id', notification.id)
+        }
+        if (updateRes.error) throw updateRes.error
       } else {
-        const { error: insertError } = await supabase.from('notifications').insert({
+        let insertRes = await supabase.from('notifications').insert({
           ...notifPayload,
           published_at: new Date().toISOString(),
         })
-        if (insertError) throw insertError
+
+        if (insertRes.error && (insertRes.error.message?.includes('release_date') || insertRes.error.message?.includes('action_link') || insertRes.error.code === '42703')) {
+          delete notifPayload.release_date
+          delete notifPayload.action_link
+          delete notifPayload.deadline_date
+          delete notifPayload.additional_details
+          insertRes = await supabase.from('notifications').insert({
+            ...notifPayload,
+            published_at: new Date().toISOString(),
+          })
+        }
+        if (insertRes.error) throw insertRes.error
+
+        // Non-blocking broadcast to Telegram Channel
+        fetch('/api/telegram-broadcast', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contentType: type,
+            notification: {
+              ...notifPayload,
+              linked_exam_title: selectedExam?.title || '',
+            },
+          }),
+        }).catch((err) => console.warn('[Telegram Broadcast] Background trigger error:', err))
       }
 
       setSuccess(true)
@@ -114,6 +204,13 @@ export default function NotificationForm({ notification, onSuccess, onCancel }: 
           ✓ Notification posted successfully!
         </div>
       )}
+
+      {/* AI Notice Extractor */}
+      <PdfAiExtractor
+        onExtract={handleAiExtract}
+        disabled={loading}
+        contentType={type}
+      />
 
       {/* Exam search */}
       <div>
@@ -187,51 +284,92 @@ export default function NotificationForm({ notification, onSuccess, onCancel }: 
           value={title}
           onChange={e => setTitle(e.target.value)}
           required
-          placeholder="SSC CGL 2025 Result Declared"
+          placeholder="e.g. SSC CGL 2025 Tier-1 Result Declared"
           className={inputCls}
         />
       </div>
 
-      {/* Direct Link URL */}
+      {/* Release Date */}
       <div>
         <label className="block text-xs font-bold text-[#0F1C30] uppercase tracking-wider mb-1.5">
-          Direct Link / Website URL <span className="text-gray-400 font-normal normal-case">(optional)</span>
+          {type === 'result' ? 'Result Declared Date' :
+           type === 'admit_card' ? 'Admit Card Release Date' :
+           type === 'answer_key' ? 'Answer Key Release Date' :
+           type === 'syllabus' ? 'Syllabus Published Date' : 'Release Date'} <span className="text-gray-400 font-normal normal-case">(optional)</span>
+        </label>
+        <input
+          type="date"
+          value={releaseDate}
+          onChange={e => setReleaseDate(e.target.value)}
+          className={inputCls}
+        />
+      </div>
+
+      {/* Action Link / Official Govt Source Link */}
+      <div>
+        <label className="block text-xs font-bold text-[#0F1C30] uppercase tracking-wider mb-1.5">
+          {type === 'result' ? 'Official Link (Result / Scorecard Source)' :
+           type === 'admit_card' ? 'Official Link (Admit Card / Hall Ticket Source)' :
+           type === 'answer_key' ? 'Official Link (Answer Key & Response Source)' :
+           type === 'syllabus' ? 'Official Link (Syllabus & Pattern Source)' : 'Official Link (Govt Source URL)'} <span className="text-gray-400 font-normal normal-case">(optional)</span>
         </label>
         <input
           type="url"
-          value={linkUrl}
-          onChange={e => setLinkUrl(e.target.value)}
-          placeholder="https://ssc.gov.in/result"
+          value={actionLink}
+          onChange={e => setActionLink(e.target.value)}
+          placeholder="https://ssc.gov.in/result (paste official government URL or official PDF source)"
           className={inputCls}
         />
-        <p className="text-xs text-[#5B6880] mt-1">Direct website link to check result, download admit card, or view answer key</p>
+        <p className="text-xs text-[#5B6880] mt-1">Direct URL to official government portal or official PDF notice. Candidates link straight to official sources.</p>
       </div>
 
-      {/* Description */}
+      {/* Deadline Date (conditionally shown) */}
+      {(type === 'admit_card' || type === 'answer_key') && (
+        <div>
+          <label className="block text-xs font-bold text-[#0F1C30] uppercase tracking-wider mb-1.5">
+            {type === 'admit_card' ? 'Exam Date' : 'Objection Window Closes'} <span className="text-gray-400 font-normal normal-case">(optional)</span>
+          </label>
+          <input
+            type="date"
+            value={deadlineDate}
+            onChange={e => setDeadlineDate(e.target.value)}
+            className={inputCls}
+          />
+          <p className="text-xs text-[#5B6880] mt-1">
+            {type === 'admit_card' ? 'Helps users know when the examination will take place' : 'Last date/time to submit challenges or objections'}
+          </p>
+        </div>
+      )}
+
+      {/* Additional Details */}
       <div>
         <label className="block text-xs font-bold text-[#0F1C30] uppercase tracking-wider mb-1.5">
-          Description / Instructions <span className="text-gray-400 font-normal normal-case">(optional)</span>
+          Additional Details (optional) <span className="text-gray-400 font-normal normal-case">(Markdown supported)</span>
         </label>
         <textarea
-          value={description}
-          onChange={e => setDescription(e.target.value)}
-          placeholder="Write details, cut-off info, or instructions for users..."
-          className={`${inputCls} min-h-24 resize-y`}
+          value={additionalDetails}
+          onChange={e => setAdditionalDetails(e.target.value)}
+          placeholder={
+            type === 'result' ? 'e.g. Cutoff marks by category, document verification schedule, merit list notes...' :
+            type === 'admit_card' ? 'e.g. Exam shifts & timings, mandatory photo ID to bring, reporting rules...' :
+            type === 'answer_key' ? 'e.g. Objection fee per question, step-by-step challenge instructions...' :
+            type === 'syllabus' ? 'e.g. Exam pattern (Tier 1 / Tier 2), subject marks breakdown, duration...' :
+            'e.g. cutoff marks, exam center instructions, objection fee, or any other relevant info'
+          }
+          className={`${inputCls} min-h-28 resize-y`}
         />
       </div>
 
-      {/* PDF Upload */}
-      <div>
-        <label className="block text-xs font-bold text-[#0F1C30] uppercase tracking-wider mb-1.5">
-          PDF Attachment <span className="text-gray-400 font-normal normal-case">(optional)</span>
-        </label>
-        <input
-          type="file"
-          accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.txt,.rtf,image/*"
-          onChange={e => setPdfFile(e.target.files?.[0] ?? null)}
-          className="w-full text-sm text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#EEF2F8] file:text-[#1A3C6E] hover:file:bg-[#1A3C6E] hover:file:text-white transition-all"
-        />
-      </div>
+      {/* Legacy Hosted PDF Notice if present */}
+      {currentPdfUrl && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800 flex items-start gap-2">
+          <span className="font-bold flex-shrink-0">⚠️ Storage PDF:</span>
+          <div className="flex-1">
+            <p className="font-semibold">This entry has a legacy PDF on Supabase storage.</p>
+            <p className="text-amber-700 mt-0.5 break-all">Provide the official government URL in the "Official Link" field above to replace hosted PDFs for legal compliance.</p>
+          </div>
+        </div>
+      )}
 
       <div className="flex justify-end gap-3 pt-2">
         {onCancel && (
