@@ -473,8 +473,8 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    // 1. Get saved AI settings from server-side store
-    const savedSettings = getAiSettings()
+    // 1. Get saved AI settings from Supabase
+    const savedSettings = await getAiSettings()
 
     // 2. Read headers with fallback to persisted settings
     const headerKey = (req.headers.get('x-ai-api-key') || req.headers.get('x-gemini-api-key') || '').trim()

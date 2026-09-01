@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { getAiSettings, saveAiSettings } from '@/lib/aiSettings'
 
@@ -13,7 +13,7 @@ function getAdminClient() {
 // GET = dry-run preview
 export async function GET() {
   try {
-    const settings = getAiSettings()
+    const settings = await getAiSettings()
     const days = settings.auto_delete_days ?? 70
     const enabled = settings.auto_delete_enabled ?? false
 
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}))
     const force = body.force === true
 
-    const settings = getAiSettings()
+    const settings = await getAiSettings()
     const days = settings.auto_delete_days ?? 70
     const enabled = settings.auto_delete_enabled ?? false
 
@@ -117,8 +117,8 @@ export async function PATCH(req: NextRequest) {
     const updated: Record<string, any> = {}
     if (typeof auto_delete_enabled === 'boolean') updated.auto_delete_enabled = auto_delete_enabled
     if (typeof auto_delete_days === 'number' && auto_delete_days >= 1) updated.auto_delete_days = auto_delete_days
-    const saved = saveAiSettings(updated)
-    return NextResponse.json({ ok: true, settings: saved })
+    const saved = await saveAiSettings(updated)
+    return NextResponse.json({ ok: true, settings: { auto_delete_enabled: saved.auto_delete_enabled, auto_delete_days: saved.auto_delete_days } })
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 })
   }

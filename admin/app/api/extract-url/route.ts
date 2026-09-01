@@ -268,7 +268,7 @@ export async function POST(req: NextRequest) {
     const { text: cleanedText, links: foundLinks } = cleanHtmlForAi(htmlContent, targetUrl)
 
     // 3. Resolve AI Provider and Keys
-    const savedSettings = getAiSettings()
+    const savedSettings = await getAiSettings()
     const headerProvider = (req.headers.get('x-ai-provider') || '').trim().toLowerCase()
     const headerModel = (req.headers.get('x-ai-model') || '').trim()
 

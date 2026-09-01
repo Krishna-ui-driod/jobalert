@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json()
     const { provider = 'gemini', apiKey: inputKey, modelName } = body
 
-    const saved = getAiSettings()
+    const saved = await getAiSettings()
     let activeKey = (inputKey && !inputKey.includes('••••') ? inputKey : getKeyForProvider(provider, saved)).trim()
     if (!activeKey && provider === saved.ai_provider) {
       activeKey = saved.ai_api_key.trim()

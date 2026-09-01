@@ -12,7 +12,6 @@ import {
   Cpu,
   RefreshCw,
   ShieldCheck,
-  Zap,
   SlidersHorizontal,
   ChevronRight,
 } from 'lucide-react'
@@ -201,7 +200,7 @@ export default function UniversalAiKeyForm() {
   const [provider, setProvider] = useState<AiProvider>('openrouter')
   const [apiKey, setApiKey] = useState('')
   const [modelName, setModelName] = useState('google/gemini-2.5-flash')
-  const [savedMaskedKey, setSavedMaskedKey] = useState('')
+  // Write-only: no savedMaskedKey — key value never returned from server
   const [hasSavedKey, setHasSavedKey] = useState(false)
   const [lastUpdated, setLastUpdated] = useState<string | null>(null)
   const [showKey, setShowKey] = useState(false)
@@ -212,7 +211,7 @@ export default function UniversalAiKeyForm() {
   const [success, setSuccess] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  // Load saved settings from server on mount
+  // Load saved settings from Supabase on mount (write-only: key value never returned)
   useEffect(() => {
     async function loadSavedSettings() {
       try {
@@ -221,27 +220,23 @@ export default function UniversalAiKeyForm() {
         const json = await res.json()
 
         if (json.success && json.data) {
-          const { ai_provider, ai_model, ai_api_key_masked, has_api_key, last_updated } = json.data
+          const { ai_provider, ai_model, has_api_key, last_updated } = json.data
           if (ai_provider) setProvider(ai_provider)
           if (ai_model) setModelName(ai_model)
-          if (ai_api_key_masked) setSavedMaskedKey(ai_api_key_masked)
           setHasSavedKey(Boolean(has_api_key))
           if (last_updated) setLastUpdated(last_updated)
 
+          // Cache non-sensitive prefs only
           localStorage.setItem('ai_provider', ai_provider || 'openrouter')
           if (ai_model) localStorage.setItem('ai_model', ai_model)
         }
       } catch (err) {
         console.warn('[UniversalAiKeyForm] Error fetching saved settings:', err)
-        const localKey = localStorage.getItem('ai_api_key') || localStorage.getItem('gemini_api_key') || ''
+        // Fallback: restore non-sensitive prefs from localStorage only
         const localProvider = (localStorage.getItem('ai_provider') as AiProvider) || 'openrouter'
         const localModel = localStorage.getItem('ai_model') || 'google/gemini-2.5-flash'
         if (localProvider) setProvider(localProvider)
         if (localModel) setModelName(localModel)
-        if (localKey) {
-          setHasSavedKey(true)
-          setSavedMaskedKey(`${localKey.slice(0, 6)}••••••••${localKey.slice(-4)}`)
-        }
       } finally {
         setFetching(false)
       }
@@ -281,35 +276,29 @@ export default function UniversalAiKeyForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ai_provider: provider,
-          ai_api_key: trimmedKey || (hasSavedKey ? savedMaskedKey : ''),
+          // Write-only: send the key if user typed one, otherwise send empty
+          // (server keeps the existing key if empty is received)
+          ai_api_key: trimmedKey || '',
           ai_model: trimmedModel,
         }),
       })
 
       const json = await res.json()
       if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to save settings to server')
+        throw new Error(json.error || 'Failed to save settings to Supabase')
       }
 
-      if (trimmedKey) {
-        localStorage.setItem('ai_api_key', trimmedKey)
-        localStorage.setItem('gemini_api_key', trimmedKey)
-      }
+      // Only cache non-sensitive prefs — NEVER store the key in localStorage
       localStorage.setItem('ai_provider', provider)
       if (trimmedModel) localStorage.setItem('ai_model', trimmedModel)
 
       setHasSavedKey(Boolean(json.data?.has_api_key))
-      if (json.data?.ai_api_key_masked) {
-        setSavedMaskedKey(json.data.ai_api_key_masked)
-      }
-      if (json.data?.last_updated) {
-        setLastUpdated(json.data.last_updated)
-      }
-      setApiKey('') // Clear raw input
+      if (json.data?.last_updated) setLastUpdated(json.data.last_updated)
+      setApiKey('') // Clear raw input — key never echoed back
 
       const providerName = PROVIDERS.find((p) => p.id === provider)?.name || provider
       setSuccess(
-        `✅ ${providerName} configured with model [${trimmedModel || 'default'}]! Saved permanently on server.`
+        `✅ ${providerName} configured with model [${trimmedModel || 'default'}]! Saved securely in Supabase.`
       )
     } catch (err: any) {
       setError(err.message || 'Failed to save settings')
@@ -402,19 +391,16 @@ export default function UniversalAiKeyForm() {
         </div>
       </div>
 
-      {/* Active Key Status Card */}
+      {/* Active Key Status Card — Write-only: shows presence indicator only, never the key */}
       {hasSavedKey && (
         <div className="bg-gradient-to-r from-purple-50/70 via-indigo-50/50 to-emerald-50/40 border border-indigo-200/80 rounded-xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5 truncate">
-            <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center flex-shrink-0">
-              <Zap size={15} />
+            <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center flex-shrink-0">
+              <ShieldCheck size={15} />
             </div>
             <div className="truncate">
               <p className="font-bold text-[#0F1C30] flex items-center gap-1.5 flex-wrap">
-                <span>Active API Key:</span>
-                <span className="font-mono bg-white px-2 py-0.5 rounded border border-gray-200 text-indigo-900 font-bold">
-                  {savedMaskedKey}
-                </span>
+                <span className="text-emerald-700">✓ API Key configured in Supabase</span>
                 <span className="uppercase text-[10px] bg-indigo-600 text-white font-bold px-1.5 py-0.5 rounded">
                   {provider}
                 </span>
@@ -424,7 +410,7 @@ export default function UniversalAiKeyForm() {
               </p>
               {lastUpdated && (
                 <p className="text-[10px] text-[#5B6880] mt-0.5">
-                  Saved permanently • Last saved: {new Date(lastUpdated).toLocaleString()}
+                  Stored securely • Last updated: {new Date(lastUpdated).toLocaleString()}
                 </p>
               )}
             </div>
@@ -441,6 +427,7 @@ export default function UniversalAiKeyForm() {
           </button>
         </div>
       )}
+
 
       {/* Alerts */}
       {error && (
@@ -540,7 +527,7 @@ export default function UniversalAiKeyForm() {
               onChange={(e) => setApiKey(e.target.value)}
               placeholder={
                 hasSavedKey
-                  ? `Saved: ${savedMaskedKey} (Paste new key to replace)`
+                  ? `Key configured in Supabase. Paste a new key here to rotate it.`
                   : `Paste your ${currentProvider?.keyPrefix} key here`
               }
             />
@@ -556,13 +543,14 @@ export default function UniversalAiKeyForm() {
           <p className="text-[11px] text-[#5B6880] mt-1">
             {hasSavedKey && !apiKey ? (
               <span className="text-emerald-700 font-medium">
-                ✓ Active saved key: <code className="font-mono">{savedMaskedKey}</code>. You do NOT need to re-enter it to change models.
+                ✓ Key is configured in Supabase. Leave blank to keep it — you only need to re-enter to rotate the key.
               </span>
             ) : (
-              <span>Your API key is saved permanently on the server and used automatically for all document extractions.</span>
+              <span>Your API key is saved securely in Supabase and used automatically for all document extractions. It never touches disk or git.</span>
             )}
           </p>
         </div>
+
 
         {/* Model Presets & Custom Name */}
         <div className="space-y-3 bg-[#F8FAFC] border border-gray-200/80 rounded-2xl p-4 sm:p-5">

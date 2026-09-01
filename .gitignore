@@ -8,5 +8,6 @@ admin/.env.local
 .DS_Store
 
 # Runtime AI settings — written by admin UI, may contain API keys
-admin/data/ai_settings.json
+# Use admin/data/*.json as a safety net for any local settings file
+admin/data/*.json
 data/ai_settings.json

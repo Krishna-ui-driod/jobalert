@@ -1,5 +1,10 @@
-import fs from 'fs'
-import path from 'path'
+// ─── AI Provider Settings ─────────────────────────────────────────────────────
+// Stores and retrieves AI provider configuration from Supabase.
+// Keys NEVER touch the filesystem or git — zero disk writes.
+//
+// All callers must `await` these functions since they are async.
+
+import { getServiceClient } from '@/lib/supabase/service'
 
 export interface AiSettingsData {
   ai_provider: 'gemini' | 'openai' | 'anthropic' | 'openrouter'
@@ -11,13 +16,10 @@ export interface AiSettingsData {
   anthropic_api_key?: string
   telegram_bot_token?: string
   telegram_chat_id?: string
-  // Auto-delete settings
   auto_delete_enabled?: boolean
   auto_delete_days?: number
   last_updated?: string
 }
-
-const SETTINGS_FILE_PATH = path.join(process.cwd(), 'data', 'ai_settings.json')
 
 export const DEFAULT_AI_SETTINGS: AiSettingsData = {
   ai_provider: 'gemini',
@@ -32,16 +34,6 @@ export const DEFAULT_AI_SETTINGS: AiSettingsData = {
   auto_delete_enabled: false,
   auto_delete_days: 70,
   last_updated: new Date().toISOString(),
-}
-
-/**
- * Ensures data directory exists
- */
-function ensureDataDir() {
-  const dir = path.dirname(SETTINGS_FILE_PATH)
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true })
-  }
 }
 
 /**
@@ -64,41 +56,184 @@ function fixDeprecatedModel(model: string): string {
 }
 
 /**
- * Get current persisted AI & Platform settings
+ * Read AI & Platform settings from Supabase (service role — bypasses RLS).
+ * Falls back to process.env if DB row has empty key fields.
  */
-export function getAiSettings(): AiSettingsData {
+export async function getAiSettings(): Promise<AiSettingsData> {
   try {
-    ensureDataDir()
-    if (fs.existsSync(SETTINGS_FILE_PATH)) {
-      const content = fs.readFileSync(SETTINGS_FILE_PATH, 'utf-8')
-      const parsed = JSON.parse(content)
-      return {
-        ...DEFAULT_AI_SETTINGS,
-        ...parsed,
-        // Auto-fix deprecated model names so stale settings.json heals itself
-        ai_model: fixDeprecatedModel(parsed.ai_model || DEFAULT_AI_SETTINGS.ai_model!),
-        // Fallback to process.env if file has empty key
-        ai_api_key: parsed.ai_api_key || process.env.GEMINI_API_KEY || '',
-        gemini_api_key: parsed.gemini_api_key || parsed.gemini_api_key_backup || (parsed.ai_provider === 'gemini' ? parsed.ai_api_key : '') || process.env.GEMINI_API_KEY || '',
-        openrouter_api_key: parsed.openrouter_api_key || parsed.openrouter_api_key_backup || (parsed.ai_provider === 'openrouter' ? parsed.ai_api_key : '') || process.env.OPENROUTER_API_KEY || '',
-        openai_api_key: parsed.openai_api_key || (parsed.ai_provider === 'openai' ? parsed.ai_api_key : '') || process.env.OPENAI_API_KEY || '',
-        anthropic_api_key: parsed.anthropic_api_key || (parsed.ai_provider === 'anthropic' ? parsed.ai_api_key : '') || process.env.ANTHROPIC_API_KEY || '',
-        telegram_bot_token: parsed.telegram_bot_token || process.env.TELEGRAM_BOT_TOKEN || '',
-        telegram_chat_id: parsed.telegram_chat_id || process.env.TELEGRAM_CHANNEL_ID || '',
-      }
-    }
-  } catch (err) {
-    console.warn('[aiSettings] Error reading settings file:', err)
-  }
+    const supabase = getServiceClient()
+    const { data, error } = await supabase
+      .from('ai_provider_settings')
+      .select('*')
+      .eq('id', 'default')
+      .single()
 
-  // Fallback to environment variables
+    if (error) {
+      console.warn('[aiSettings] DB read error, falling back to env vars:', error.message)
+      return envFallback()
+    }
+
+    if (!data) {
+      console.warn('[aiSettings] No row found in ai_provider_settings, falling back to env vars')
+      return envFallback()
+    }
+
+    const provider = (data.provider || 'gemini') as AiSettingsData['ai_provider']
+
+    // Resolve the active key: prefer per-provider slot, fall back to generic api_key, then env var
+    const geminiKey =
+      data.gemini_api_key ||
+      (provider === 'gemini' ? data.api_key : '') ||
+      process.env.GEMINI_API_KEY ||
+      ''
+    const openrouterKey =
+      data.openrouter_api_key ||
+      (provider === 'openrouter' ? data.api_key : '') ||
+      process.env.OPENROUTER_API_KEY ||
+      ''
+    const openaiKey =
+      data.openai_api_key ||
+      (provider === 'openai' ? data.api_key : '') ||
+      process.env.OPENAI_API_KEY ||
+      ''
+    const anthropicKey =
+      data.anthropic_api_key ||
+      (provider === 'anthropic' ? data.api_key : '') ||
+      process.env.ANTHROPIC_API_KEY ||
+      ''
+
+    // The generic ai_api_key is always the active provider's key
+    let activeKey = data.api_key || ''
+    if (!activeKey) {
+      if (provider === 'gemini') activeKey = geminiKey
+      else if (provider === 'openrouter') activeKey = openrouterKey
+      else if (provider === 'openai') activeKey = openaiKey
+      else if (provider === 'anthropic') activeKey = anthropicKey
+    }
+
+    return {
+      ai_provider: provider,
+      ai_api_key: activeKey,
+      ai_model: fixDeprecatedModel(data.model_slug || DEFAULT_AI_SETTINGS.ai_model!),
+      gemini_api_key: geminiKey,
+      openrouter_api_key: openrouterKey,
+      openai_api_key: openaiKey,
+      anthropic_api_key: anthropicKey,
+      telegram_bot_token: data.telegram_bot_token || process.env.TELEGRAM_BOT_TOKEN || '',
+      telegram_chat_id: data.telegram_chat_id || process.env.TELEGRAM_CHANNEL_ID || '',
+      auto_delete_enabled: data.auto_delete_enabled ?? false,
+      auto_delete_days: data.auto_delete_days ?? 70,
+      last_updated: data.updated_at || new Date().toISOString(),
+    }
+  } catch (err: any) {
+    console.warn('[aiSettings] Unexpected error, falling back to env vars:', err?.message)
+    return envFallback()
+  }
+}
+
+/**
+ * Env-var-only fallback when DB is unreachable
+ */
+function envFallback(): AiSettingsData {
   return {
     ...DEFAULT_AI_SETTINGS,
     ai_api_key: process.env.GEMINI_API_KEY || '',
     gemini_api_key: process.env.GEMINI_API_KEY || '',
     openrouter_api_key: process.env.OPENROUTER_API_KEY || '',
+    openai_api_key: process.env.OPENAI_API_KEY || '',
+    anthropic_api_key: process.env.ANTHROPIC_API_KEY || '',
     telegram_bot_token: process.env.TELEGRAM_BOT_TOKEN || '',
     telegram_chat_id: process.env.TELEGRAM_CHANNEL_ID || '',
+  }
+}
+
+/**
+ * Save AI & Platform settings to Supabase (upsert).
+ * Never writes to disk. Only provider, model, and key fields are persisted.
+ */
+export async function saveAiSettings(
+  newSettings: Partial<AiSettingsData>
+): Promise<AiSettingsData> {
+  const supabase = getServiceClient()
+
+  // Read current state first so we don't blank out un-submitted fields
+  const current = await getAiSettings()
+
+  const provider = newSettings.ai_provider || current.ai_provider
+
+  // Determine the incoming API key — ignore masked sentinel values
+  let incomingKey = newSettings.ai_api_key?.trim() ?? ''
+  if (incomingKey.includes('••••')) incomingKey = '' // masked — keep existing
+
+  // Update the per-provider slot when a real key is submitted
+  const geminiKey =
+    provider === 'gemini' && incomingKey
+      ? incomingKey
+      : (newSettings.gemini_api_key?.trim() || current.gemini_api_key || '')
+  const openrouterKey =
+    provider === 'openrouter' && incomingKey
+      ? incomingKey
+      : (newSettings.openrouter_api_key?.trim() || current.openrouter_api_key || '')
+  const openaiKey =
+    provider === 'openai' && incomingKey
+      ? incomingKey
+      : (newSettings.openai_api_key?.trim() || current.openai_api_key || '')
+  const anthropicKey =
+    provider === 'anthropic' && incomingKey
+      ? incomingKey
+      : (newSettings.anthropic_api_key?.trim() || current.anthropic_api_key || '')
+
+  const activeKey = incomingKey || current.ai_api_key || ''
+
+  const telegram_bot_token =
+    typeof newSettings.telegram_bot_token === 'string' &&
+    !newSettings.telegram_bot_token.includes('••••')
+      ? newSettings.telegram_bot_token.trim()
+      : current.telegram_bot_token || ''
+
+  const telegram_chat_id =
+    typeof newSettings.telegram_chat_id === 'string'
+      ? newSettings.telegram_chat_id.trim()
+      : current.telegram_chat_id || ''
+
+  const row = {
+    id: 'default',
+    provider,
+    api_key: activeKey,
+    model_slug: (newSettings.ai_model ?? current.ai_model ?? DEFAULT_AI_SETTINGS.ai_model)!.trim(),
+    gemini_api_key: geminiKey,
+    openrouter_api_key: openrouterKey,
+    openai_api_key: openaiKey,
+    anthropic_api_key: anthropicKey,
+    telegram_bot_token,
+    telegram_chat_id,
+    auto_delete_enabled: newSettings.auto_delete_enabled ?? current.auto_delete_enabled ?? false,
+    auto_delete_days: newSettings.auto_delete_days ?? current.auto_delete_days ?? 70,
+    updated_at: new Date().toISOString(),
+  }
+
+  const { error } = await supabase
+    .from('ai_provider_settings')
+    .upsert(row, { onConflict: 'id' })
+
+  if (error) {
+    console.error('[aiSettings] Failed to save to Supabase:', error.message)
+    throw new Error(`Failed to persist AI settings: ${error.message}`)
+  }
+
+  return {
+    ai_provider: provider,
+    ai_api_key: activeKey,
+    ai_model: row.model_slug,
+    gemini_api_key: geminiKey,
+    openrouter_api_key: openrouterKey,
+    openai_api_key: openaiKey,
+    anthropic_api_key: anthropicKey,
+    telegram_bot_token,
+    telegram_chat_id,
+    auto_delete_enabled: row.auto_delete_enabled,
+    auto_delete_days: row.auto_delete_days,
+    last_updated: row.updated_at,
   }
 }
 
@@ -121,40 +256,8 @@ export function getKeyForProvider(provider: string, settings: AiSettingsData): s
 }
 
 /**
- * Save new AI & Platform settings permanently to disk
- */
-export function saveAiSettings(newSettings: Partial<AiSettingsData>): AiSettingsData {
-  ensureDataDir()
-  const current = getAiSettings()
-
-  const provider = newSettings.ai_provider || current.ai_provider
-
-  const updated: AiSettingsData = {
-    ...current,
-    ...newSettings,
-    last_updated: new Date().toISOString(),
-  }
-
-  // Also update provider-specific slots
-  if (newSettings.ai_api_key && newSettings.ai_api_key.trim().length > 0 && !newSettings.ai_api_key.includes('••••')) {
-    if (provider === 'gemini') updated.gemini_api_key = newSettings.ai_api_key.trim()
-    if (provider === 'openrouter') updated.openrouter_api_key = newSettings.ai_api_key.trim()
-    if (provider === 'openai') updated.openai_api_key = newSettings.ai_api_key.trim()
-    if (provider === 'anthropic') updated.anthropic_api_key = newSettings.ai_api_key.trim()
-  }
-
-  try {
-    fs.writeFileSync(SETTINGS_FILE_PATH, JSON.stringify(updated, null, 2), 'utf-8')
-  } catch (err) {
-    console.error('[aiSettings] Error writing settings file:', err)
-    throw new Error('Failed to persist AI settings to server disk')
-  }
-
-  return updated
-}
-
-/**
  * Mask an API key for safe UI display (e.g. AIzaSy...4X9z)
+ * Still used in the test-key endpoint response only.
  */
 export function maskApiKey(key: string): string {
   if (!key || key.length < 8) return ''

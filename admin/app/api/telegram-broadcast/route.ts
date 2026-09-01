@@ -3,8 +3,8 @@ import { getAiSettings } from '@/lib/aiSettings'
 
 export const runtime = 'nodejs'
 
-function getTelegramCredentials() {
-  const settings = getAiSettings()
+async function getTelegramCredentials() {
+  const settings = await getAiSettings()
   const token = settings.telegram_bot_token || process.env.TELEGRAM_BOT_TOKEN || '8814717040:AAEk9Q3HtzZjn9p-smtvDLK-vBkxh22SNiM'
   const rawChatIds = settings.telegram_chat_id || process.env.TELEGRAM_CHANNEL_ID || '-1003858978389'
   // Support comma-separated list of channel/group IDs
@@ -41,7 +41,7 @@ function formatDate(isoStr: string | null | undefined): string {
 }
 
 async function sendTelegram(message: string) {
-  const { token, chatIds } = getTelegramCredentials()
+  const { token, chatIds } = await getTelegramCredentials()
   if (!token || chatIds.length === 0) {
     return { ok: false, error: 'Telegram Bot Token or Channel ID not configured' }
   }
