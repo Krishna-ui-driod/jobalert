@@ -9,14 +9,8 @@ let _serviceClient: ReturnType<typeof createSupabaseClient> | null = null
 export function getServiceClient() {
   if (_serviceClient) return _serviceClient
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-
-  if (!url || !key) {
-    throw new Error(
-      '[serviceClient] Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY env vars.'
-    )
-  }
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co'
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || 'placeholder'
 
   _serviceClient = createSupabaseClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
