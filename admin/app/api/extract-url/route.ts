@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAiSettings, getKeyForProvider } from '@/lib/aiSettings'
 
 export const runtime = 'nodejs'
-export const maxDuration = 25 // Netlify cap: 10s free / 26s pro. Inner abort controller handles user-facing timeout.
+export const maxDuration = 60 // Vercel Hobby = 60s, Pro = 300s
 
 function extractJsonFromText(rawResponse: string): any {
   if (!rawResponse || !rawResponse.trim()) return null
