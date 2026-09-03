@@ -1,6 +1,7 @@
 
 import React, { Component, ErrorInfo, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { HelmetProvider } from "react-helmet-async";
 import App from "./app/App.tsx";
 import "./styles/index.css";
 
@@ -53,7 +54,9 @@ class ErrorBoundary extends Component<Props, State> {
 
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>
-    <App />
+    <HelmetProvider>
+      <App />
+    </HelmetProvider>
   </ErrorBoundary>
 );
   

@@ -51,6 +51,7 @@ import {
 import { supabase } from "../lib/supabase";
 import { formatIndianDate, formatIndianNumber, formatIndianCurrency, formatRelativeTime, parseDateSafe, computeUnifiedJobStatus } from "../lib/formatters";
 import { AboutPage, ContactPage, PrivacyPolicyPage, TermsOfUsePage, SitemapPage, DisclaimerPage } from "../pages/StaticPages";
+import SEO from "../components/SEO";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -1546,6 +1547,11 @@ function LatestJobsPage({
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
+      <SEO
+        title="Latest Government Job Notifications 2026 | Active Vacancies | JobAlert"
+        description="Explore all active central and state government job vacancies in India. Filter by educational qualification, department, job role, and application last date."
+        canonicalPath="/latest-jobs"
+      />
       {/* Page Header */}
       <div className="mb-8">
         <h1 className="text-3xl font-extrabold text-[#0F1C30]" style={{ fontFamily: "'Poppins', sans-serif" }}>
@@ -1793,6 +1799,9 @@ function TagFilteredExamsPage({
   exams,
   loading,
   selectedState,
+  seoTitle,
+  seoDescription,
+  canonicalPath,
 }: {
   tagSlugs: string[];
   tagNames: string[];
@@ -1804,6 +1813,9 @@ function TagFilteredExamsPage({
   exams: ExamRow[];
   loading: boolean;
   selectedState: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  canonicalPath?: string;
 }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "alphabetical" | "closing_soon">("newest");
@@ -1887,6 +1899,11 @@ function TagFilteredExamsPage({
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
+      <SEO
+        title={seoTitle || `${title} 2026 | JobAlert`}
+        description={seoDescription || `${subtitle} Check latest official updates, notifications, and links on JobAlert.`}
+        canonicalPath={canonicalPath}
+      />
       {/* Header */}
       <div className="mb-8 flex items-start gap-4">
         <div className="w-12 h-12 rounded-2xl bg-[#1A3C6E] text-[#FF7A00] flex items-center justify-center flex-shrink-0 shadow-md">
@@ -2152,6 +2169,11 @@ function CategoryPage({
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
+      <SEO
+        title="Browse Government Jobs by Category & Sector 2026 | JobAlert"
+        description="Search government recruitment notifications by category: SSC, Railway, Banking, Defence, UPSC, Teaching, and State PSC jobs with eligibility and dates."
+        canonicalPath="/category"
+      />
       {/* Category Header */}
       <div className="mb-8">
         <h1 className="text-3xl font-extrabold text-[#0F1C30]" style={{ fontFamily: "'Poppins', sans-serif" }}>
@@ -2299,9 +2321,9 @@ function CategoryPage({
       {/* Filtered Exams Cards Grid */}
       <div className="bg-white rounded-2xl border border-[#1A3C6E]/12 shadow-sm overflow-hidden p-6">
         <div className="flex items-center justify-between pb-4 border-b border-gray-100 mb-6">
-          <h3 className="font-bold text-[#0F1C30] text-lg">
+          <h2 className="font-bold text-[#0F1C30] text-lg">
             Job Listings <span className="text-[#FF7A00]">({filteredExams.length})</span>
-          </h3>
+          </h2>
           {(selectedCategory !== "All" || selectedTag !== "All" || searchQuery) && (
             <button
               onClick={() => setSearchParams({})}
@@ -2551,6 +2573,15 @@ function TranslateHintTooltip({ isExamLoaded }: { isExamLoaded: boolean }) {
 // ── Exam Detail Page (Fix 3: Contextual Toast Notification) ───────────────────
 
 function ExamDetailPage() {
+  const buildExamMetaDescription = (e: ExamRow): string => {
+    const dept = e.department ? ` - ${e.department}.` : '.';
+    const vacancies = e.vacancy_count && Number(e.vacancy_count) > 0 ? ` Total Posts: ${formatIndianNumber(e.vacancy_count)}.` : '';
+    const qual = e.qualification ? ` Eligibility: ${e.qualification.replace(/\s+/g, ' ').slice(0, 40).trim()}.` : '';
+    const lastDate = e.application_end ? ` Last date to apply: ${fmtDate(e.application_end)}.` : '';
+    const base = `${e.title}${dept}${vacancies}${qual}${lastDate} Check vacancy details, syllabus, dates & apply online.`;
+    return base.length > 160 ? base.slice(0, 157) + '...' : base;
+  };
+
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const [exam, setExam] = useState<ExamRow | null>(null);
@@ -2602,6 +2633,7 @@ function ExamDetailPage() {
   if (loading) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-8 animate-pulse space-y-6">
+        <SEO title="Loading Exam Details | JobAlert" description="Loading official government exam notification details on JobAlert." canonicalPath={slug ? `/exam/${slug}` : "/latest-jobs"} />
         {/* Back button skeleton */}
         <div className="h-5 w-36 bg-gray-200 rounded-lg mb-6" />
 
@@ -2657,6 +2689,7 @@ function ExamDetailPage() {
   if (error || !exam) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-16 text-center">
+        <SEO title="Exam Not Found | JobAlert" description="The requested government examination notification could not be found on JobAlert." noindex={true} />
         <AlertCircle size={40} className="mx-auto text-red-500 mb-3" />
         <h2 className="text-xl font-bold text-[#0F1C30]">Exam Not Found</h2>
         <p className="text-[#5B6880] text-sm mt-1">{error || "The exam entry you are looking for does not exist in the database."}</p>
@@ -2699,6 +2732,32 @@ function ExamDetailPage() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
+      <SEO
+        title={`${exam.title} - Eligibility, Vacancies & Apply Online | JobAlert`}
+        description={buildExamMetaDescription(exam)}
+        canonicalPath={`/exam/${exam.slug}`}
+        ogType="article"
+        publishedTime={exam.created_at}
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "JobPosting",
+          "title": exam.title,
+          "description": exam.description || `${exam.title} recruitment notification`,
+          "datePosted": exam.created_at || new Date().toISOString(),
+          "validThrough": exam.application_end || undefined,
+          "hiringOrganization": {
+            "@type": "Organization",
+            "name": exam.department || "Government of India"
+          },
+          "jobLocation": {
+            "@type": "Place",
+            "address": {
+              "@type": "PostalAddress",
+              "addressCountry": "IN"
+            }
+          }
+        }}
+      />
       {/* One-Time Animated Translate Hint Tooltip */}
       <TranslateHintTooltip isExamLoaded={!loading && !!exam} />
 
@@ -2829,9 +2888,9 @@ function ExamDetailPage() {
       {/* Dynamic Dates & Official Website Section — renders ONLY if at least 1 date is filled */}
       {activeDatesCount > 0 && (
         <div className="bg-white rounded-2xl border border-[#1A3C6E]/10 shadow-sm p-6 md:p-8 mb-6">
-          <h3 className="text-lg font-bold text-[#0F1C30] mb-4 flex items-center gap-2">
+          <h2 className="text-lg font-bold text-[#0F1C30] mb-4 flex items-center gap-2">
             <Calendar size={18} className="text-[#FF7A00]" /> Important Dates
-          </h3>
+          </h2>
 
           <div className={`grid grid-cols-1 ${
             activeDatesCount === 2 ? 'md:grid-cols-2' : activeDatesCount === 3 ? 'md:grid-cols-3' : 'md:grid-cols-1'
@@ -2863,17 +2922,17 @@ function ExamDetailPage() {
         <div className="bg-white rounded-2xl border border-[#1A3C6E]/12 shadow-sm p-6 md:p-8 mb-8">
           <div className="flex items-center gap-2.5 mb-5 border-b border-gray-100 pb-4">
             <FileText size={20} className="text-[#FF7A00]" />
-            <h3 className="text-lg font-extrabold text-[#0F1C30]" style={{ fontFamily: "'Poppins', sans-serif" }}>
+            <h2 className="text-lg font-extrabold text-[#0F1C30]" style={{ fontFamily: "'Poppins', sans-serif" }}>
               Details
-            </h3>
+            </h2>
           </div>
           <div className="exam-description text-[#374151] text-sm leading-relaxed">
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               components={{
-                h1: ({ children }) => <h1 className="text-xl font-extrabold text-[#1A3C6E] mt-6 mb-3 first:mt-0" style={{ fontFamily: "'Poppins', sans-serif" }}>{children}</h1>,
-                h2: ({ children }) => <h2 className="text-lg font-extrabold text-[#1A3C6E] mt-5 mb-2 first:mt-0" style={{ fontFamily: "'Poppins', sans-serif" }}>{children}</h2>,
-                h3: ({ children }) => <h3 className="text-base font-bold text-[#1A3C6E] mt-4 mb-2 first:mt-0" style={{ fontFamily: "'Poppins', sans-serif" }}>{children}</h3>,
+                h1: ({ children }) => <h2 className="text-xl font-extrabold text-[#1A3C6E] mt-6 mb-3 first:mt-0" style={{ fontFamily: "'Poppins', sans-serif" }}>{children}</h2>,
+                h2: ({ children }) => <h3 className="text-lg font-extrabold text-[#1A3C6E] mt-5 mb-2 first:mt-0" style={{ fontFamily: "'Poppins', sans-serif" }}>{children}</h3>,
+                h3: ({ children }) => <h4 className="text-base font-bold text-[#1A3C6E] mt-4 mb-2 first:mt-0" style={{ fontFamily: "'Poppins', sans-serif" }}>{children}</h4>,
                 h4: ({ children }) => <h4 className="text-sm font-bold text-[#0F1C30] mt-3 mb-1">{children}</h4>,
                 p: ({ children }) => <p className="mb-3 last:mb-0 leading-relaxed">{children}</p>,
                 strong: ({ children }) => <strong className="font-bold text-[#0F1C30]">{children}</strong>,
@@ -2962,9 +3021,9 @@ function ExamDetailPage() {
         <div className="bg-white rounded-2xl border border-[#1A3C6E]/12 shadow-sm p-6 md:p-8 mb-8">
           <div className="flex items-center gap-2.5 mb-5 border-b border-gray-100 pb-4">
             <Bell size={20} className="text-[#FF7A00]" />
-            <h3 className="text-lg font-extrabold text-[#0F1C30]" style={{ fontFamily: "'Poppins', sans-serif" }}>
+            <h2 className="text-lg font-extrabold text-[#0F1C30]" style={{ fontFamily: "'Poppins', sans-serif" }}>
               Official Updates &amp; Downloads
-            </h3>
+            </h2>
           </div>
 
           <div className="space-y-4">
@@ -3089,7 +3148,7 @@ function ExamDetailPage() {
       {/* Additional Links (exam_links table) */}
       {examLinks.length > 0 && (
         <div className="mt-6">
-          <p className="text-xs font-bold text-[#0F1C30] uppercase tracking-wider mb-3">Additional Resources</p>
+          <h2 className="text-xs font-bold text-[#0F1C30] uppercase tracking-wider mb-3">Additional Resources &amp; Official Links</h2>
           <div className="flex flex-wrap gap-2">
             {examLinks.map(link => (
               <a
@@ -3321,7 +3380,7 @@ function Footer() {
           <div className="bg-white/5 border border-white/10 rounded-lg px-4 py-3 mb-4 flex gap-3">
             <AlertCircle size={16} className="text-[#FF7A00] flex-shrink-0 mt-0.5" />
             <p className="text-white/40 text-xs leading-relaxed">
-              <span className="text-[#FF7A00] font-semibold">Disclaimer:</span> JobAlert.in is not an official government website. We aggregate publicly available recruitment notifications for informational purposes only. Always verify information from official sources before applying.
+              <span className="text-[#FF7A00] font-semibold">Disclaimer:</span> JobAlert is not an official government website. We aggregate publicly available recruitment notifications for informational purposes only. Always verify information from official sources before applying.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-white/30 text-xs">
@@ -3481,6 +3540,23 @@ function HomeView({
 }) {
   return (
     <>
+      <SEO
+        title="JobAlert - Real-Time Government Job & Exam Alerts India"
+        description="Find latest government jobs, SSC, Railway, Banking, UPSC, State PSC recruitment notifications, exam dates, admit cards, results, and answer keys in India."
+        canonicalPath="/"
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          "name": "JobAlert",
+          "url": "https://jobalety.me",
+          "description": "Real-time government jobs, exam notifications, admit cards, results, and syllabus portal in India.",
+          "potentialAction": {
+            "@type": "SearchAction",
+            "target": "https://jobalety.me/latest-jobs?search={search_term_string}",
+            "query-input": "required name=search_term_string"
+          }
+        }}
+      />
       <Hero
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
@@ -3769,6 +3845,9 @@ function AppContent() {
             path="/results"
             element={
               <TagFilteredExamsPage
+                seoTitle="Government Exam Results & Merit Lists 2026 | JobAlert"
+                seoDescription="Check declared results, cut-off marks, merit lists, candidate scorecards, and selection lists for all central and state competitive examinations in India."
+                canonicalPath="/results"
                 tagSlugs={["result-out", "result"]}
                 tagNames={["Result Out", "Result"]}
                 title="Exam Results & Merit Lists"
@@ -3786,6 +3865,9 @@ function AppContent() {
             path="/admit-card"
             element={
               <TagFilteredExamsPage
+                seoTitle="Admit Cards & Hall Tickets 2026 - Download Call Letters | JobAlert"
+                seoDescription="Download official admit cards, hall tickets, exam city slips, and call letters for upcoming central and state government competitive recruitment exams."
+                canonicalPath="/admit-card"
                 tagSlugs={["admit-card-released", "admit-card", "admit_card"]}
                 tagNames={["Admit Card Released", "Admit Card"]}
                 title="Admit Cards & Hall Tickets"
@@ -3803,6 +3885,9 @@ function AppContent() {
             path="/syllabus"
             element={
               <TagFilteredExamsPage
+                seoTitle="Exam Syllabus & Scheme of Exam Pattern 2026 | JobAlert"
+                seoDescription="Download detailed official syllabus, exam patterns, subject-wise marking scheme, and selection criteria for all competitive government exams in India."
+                canonicalPath="/syllabus"
                 tagSlugs={["syllabus-available", "syllabus"]}
                 tagNames={["Syllabus Available", "Syllabus"]}
                 title="Syllabus & Exam Pattern"
@@ -3820,6 +3905,9 @@ function AppContent() {
             path="/answer-key"
             element={
               <TagFilteredExamsPage
+                seoTitle="Official Answer Keys & Response Sheets 2026 | JobAlert"
+                seoDescription="Access official answer keys, candidate response sheets, answer key objection links, and score calculation keys for competitive government recruitment exams."
+                canonicalPath="/answer-key"
                 tagSlugs={["answer-key-released", "answer-key", "answer_key"]}
                 tagNames={["Answer Key Released", "Answer Key"]}
                 title="Answer Keys & Response Sheets"

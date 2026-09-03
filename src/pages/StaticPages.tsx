@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import SEO from '../components/SEO';
 import { Link } from 'react-router';
 import {
   Info,
@@ -49,7 +50,7 @@ function PageHeader({
             {badge}
           </span>
           <span className="text-white/40 text-xs">•</span>
-          <span className="text-white/60 text-xs">JobAlert.in Official Guide</span>
+          <span className="text-white/60 text-xs">JobAlert Official Guide</span>
         </div>
         <h1
           className="text-2xl sm:text-4xl font-extrabold text-white leading-tight mb-3"
@@ -70,9 +71,14 @@ function PageHeader({
 export function AboutPage() {
   return (
     <div className="bg-[#F8FAFC] min-h-screen pb-16">
+            <SEO
+        title="About JobAlert - India's Government Job Notification Aggregator"
+        description="Learn about JobAlert, India's trusted platform aggregating real-time central and state government job alerts, notifications, results, and admit cards."
+        canonicalPath="/about"
+      />
       <PageHeader
         badge="About Us"
-        title="About JobAlert.in"
+        title="About JobAlert"
         subtitle="India's trusted real-time government job notifications and competitive examination aggregator platform."
         icon={Info}
       />
@@ -88,7 +94,7 @@ export function AboutPage() {
               Independent Informational Platform
             </h2>
             <p className="text-xs sm:text-sm text-amber-900/90 leading-relaxed">
-              <strong>JobAlert.in</strong> is an independent digital media and recruitment information aggregation platform. We are <strong>not affiliated, associated, authorized, endorsed by, or in any way officially connected with any government agency, recruiting commission, ministry, or department</strong>. All recruitment notifications, results, admit cards, and syllabi provided on this site are aggregated from publicly available official government gazettes, press releases, and employment portals for educational and informational purposes.
+              <strong>JobAlert</strong> is an independent digital media and recruitment information aggregation platform. We are <strong>not affiliated, associated, authorized, endorsed by, or in any way officially connected with any government agency, recruiting commission, ministry, or department</strong>. All recruitment notifications, results, admit cards, and syllabi provided on this site are aggregated from publicly available official government gazettes, press releases, and employment portals for educational and informational purposes.
             </p>
           </div>
         </div>
@@ -105,7 +111,7 @@ export function AboutPage() {
               Who We Are
             </h2>
             <p className="text-sm sm:text-base leading-relaxed text-[#475569]">
-              Founded with the vision to democratize access to career opportunities across India, <strong>JobAlert.in</strong> serves millions of aspiring candidates preparing for central and state government competitive examinations. Navigating multiple government websites, employment newspapers, and scattered PDF releases can be overwhelming; JobAlert simplifies this by curating, verifying, and publishing updates in a clean, mobile-optimized, and easy-to-understand format.
+              Founded with the vision to democratize access to career opportunities across India, <strong>JobAlert</strong> serves millions of aspiring candidates preparing for central and state government competitive examinations. Navigating multiple government websites, employment newspapers, and scattered PDF releases can be overwhelming; JobAlert simplifies this by curating, verifying, and publishing updates in a clean, mobile-optimized, and easy-to-understand format.
             </p>
             <p className="text-sm sm:text-base leading-relaxed text-[#475569]">
               From major central recruitments like <strong>UPSC, SSC, Railway Recruitment Boards (RRBs), IBPS, SBI, Defence (Army, Navy, Air Force, CAPF)</strong> to state-level PSCs, police constabularies, teaching eligibility tests (TET/CTET), and engineering PSUs, our team works round the clock to ensure you never miss an application deadline or critical examination milestone.
@@ -199,7 +205,7 @@ export function AboutPage() {
                   2. 100% Free & Accessible
                 </h4>
                 <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
-                  All alerts, syllabus PDFs, dates, and direct links on JobAlert.in are freely accessible to every candidate across rural and urban India.
+                  All alerts, syllabus PDFs, dates, and direct links on JobAlert are freely accessible to every candidate across rural and urban India.
                 </p>
               </div>
             </div>
@@ -298,6 +304,11 @@ export function ContactPage() {
 
   return (
     <div className="bg-[#F8FAFC] min-h-screen pb-16">
+            <SEO
+        title="Contact Us & Support | JobAlert Helpdesk"
+        description="Have questions, feedback, or need help with a recruitment alert? Contact the JobAlert team via email or our online contact form for prompt assistance."
+        canonicalPath="/contact"
+      />
       <PageHeader
         badge="Support & Help"
         title="Contact Us & Feedback"
@@ -310,12 +321,12 @@ export function ContactPage() {
           {/* Left Column: Direct Info & Quick Contact */}
           <div className="space-y-6">
             <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-6 space-y-5">
-              <h3
+              <h2
                 className="text-lg font-bold text-[#0F1C30] flex items-center gap-2 pb-2 border-b border-gray-100"
                 style={{ fontFamily: "'Poppins', sans-serif" }}
               >
                 <Mail className="text-[#FF7A00]" size={18} /> Direct Contact
-              </h3>
+              </h2>
 
               <div className="space-y-4 text-sm">
                 <div>
@@ -534,10 +545,15 @@ export function ContactPage() {
 export function PrivacyPolicyPage() {
   return (
     <div className="bg-[#F8FAFC] min-h-screen pb-16">
+            <SEO
+        title="Privacy Policy | JobAlert"
+        description="Read the JobAlert Privacy Policy to understand how we collect, protect, and handle user data, cookies, log files, and analytics across our web platform."
+        canonicalPath="/privacy-policy"
+      />
       <PageHeader
         badge="Legal & Privacy"
         title="Privacy Policy"
-        subtitle="Last Updated: August 2025. Learn how JobAlert.in collects, protects, and handles your information."
+        subtitle="Last Updated: August 2025. Learn how JobAlert collects, protects, and handles your information."
         icon={ShieldCheck}
       />
 
@@ -548,7 +564,7 @@ export function PrivacyPolicyPage() {
               <Lock className="text-[#FF7A00]" size={18} /> 1. Overview &amp; Introduction
             </h2>
             <p>
-              Welcome to <strong>JobAlert.in</strong> (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;). We respect your personal privacy and are committed to protecting any information collected through your use of our website (<a href="https://jobalety.me" className="text-[#1A3C6E] font-semibold underline">jobalety.me</a> and associated subdomains).
+              Welcome to <strong>JobAlert</strong> (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;). We respect your personal privacy and are committed to protecting any information collected through your use of our website (<a href="https://jobalety.me" className="text-[#1A3C6E] font-semibold underline">jobalety.me</a> and associated subdomains).
             </p>
             <p>
               This Privacy Policy explains what information we collect when you browse our government exam listings, how that information is utilized, and your choices regarding data security.
@@ -560,7 +576,7 @@ export function PrivacyPolicyPage() {
               <FileText className="text-[#FF7A00]" size={18} /> 2. Information We Collect
             </h2>
             <p>
-              JobAlert.in operates primarily as an open public information directory. You can browse all exam listings, results, admit cards, and syllabi without creating an account or providing personal identity details.
+              JobAlert operates primarily as an open public information directory. You can browse all exam listings, results, admit cards, and syllabi without creating an account or providing personal identity details.
             </p>
             <ul className="list-disc pl-5 space-y-2 text-xs sm:text-sm text-[#475569]">
               <li>
@@ -600,10 +616,10 @@ export function PrivacyPolicyPage() {
               <ExternalLink className="text-[#FF7A00]" size={18} /> 4. Third-Party Links &amp; Government Portals
             </h2>
             <p>
-              JobAlert.in contains numerous external hyperlinks redirecting candidates to official government recruitment portals (e.g. <em>ssc.gov.in, upsc.gov.in, rrbapply.gov.in, ibps.in</em>) to apply online or download official notifications.
+              JobAlert contains numerous external hyperlinks redirecting candidates to official government recruitment portals (e.g. <em>ssc.gov.in, upsc.gov.in, rrbapply.gov.in, ibps.in</em>) to apply online or download official notifications.
             </p>
             <p className="text-xs sm:text-sm text-[#64748B] italic bg-gray-50 p-3.5 rounded-xl border border-gray-100">
-              Please note that once you leave JobAlert.in and navigate to an external website, we have no control over their content, privacy practices, or security standards. We strongly advise reviewing the privacy policy of every external site you visit.
+              Please note that once you leave JobAlert and navigate to an external website, we have no control over their content, privacy practices, or security standards. We strongly advise reviewing the privacy policy of every external site you visit.
             </p>
           </section>
 
@@ -624,7 +640,7 @@ export function PrivacyPolicyPage() {
               If you have any questions, concerns, or requests regarding this Privacy Policy, please email our Data Grievance Officer at:
             </p>
             <div className="p-4 bg-[#F8FAFC] border border-gray-200/80 rounded-xl">
-              <p className="font-bold text-[#1A3C6E]">JobAlert.in Privacy &amp; Legal Desk</p>
+              <p className="font-bold text-[#1A3C6E]">JobAlert Privacy &amp; Legal Desk</p>
               <p className="text-xs sm:text-sm text-[#475569] mt-0.5">Email: <a href="mailto:jobalert66@gmail.com" className="font-bold text-[#FF7A00] underline">jobalert66@gmail.com</a></p>
               <p className="text-xs text-[#94A3B8] mt-0.5">Response timeframe: within 48 business hours</p>
             </div>
@@ -640,10 +656,15 @@ export function PrivacyPolicyPage() {
 export function TermsOfUsePage() {
   return (
     <div className="bg-[#F8FAFC] min-h-screen pb-16">
+            <SEO
+        title="Terms of Use & Disclaimer | JobAlert"
+        description="Review the terms, conditions, and usage policies for JobAlert. Learn about user responsibilities, third-party links, and information accuracy standards."
+        canonicalPath="/terms-of-use"
+      />
       <PageHeader
         badge="Legal & Terms"
         title="Terms of Use & Disclaimer"
-        subtitle="Last Updated: August 2025. Please read these terms carefully before utilizing information on JobAlert.in."
+        subtitle="Last Updated: August 2025. Please read these terms carefully before utilizing information on JobAlert."
         icon={FileText}
       />
 
@@ -654,7 +675,7 @@ export function TermsOfUsePage() {
               <CheckCircle2 className="text-[#FF7A00]" size={18} /> 1. Acceptance of Terms
             </h2>
             <p>
-              By accessing, browsing, or using <strong>JobAlert.in</strong> (the &quot;Site&quot;), you acknowledge that you have read, understood, and agree to be bound by these Terms of Use and our Privacy Policy. If you do not agree with any part of these terms, please discontinue use of the Site immediately.
+              By accessing, browsing, or using <strong>JobAlert</strong> (the &quot;Site&quot;), you acknowledge that you have read, understood, and agree to be bound by these Terms of Use and our Privacy Policy. If you do not agree with any part of these terms, please discontinue use of the Site immediately.
             </p>
           </section>
 
@@ -667,7 +688,7 @@ export function TermsOfUsePage() {
                 CRITICAL DISCLAIMER: NOT AN OFFICIAL GOVERNMENT PORTAL
               </p>
               <p className="leading-relaxed">
-                JobAlert.in is a privately maintained, independent informational aggregator. We are <strong>NOT affiliated with the Government of India, any State Government, Union Territory Administration, Staff Selection Commission (SSC), Union Public Service Commission (UPSC), Railway Recruitment Boards (RRB), Institute of Banking Personnel Selection (IBPS), or any other recruitment agency</strong>.
+                JobAlert is a privately maintained, independent informational aggregator. We are <strong>NOT affiliated with the Government of India, any State Government, Union Territory Administration, Staff Selection Commission (SSC), Union Public Service Commission (UPSC), Railway Recruitment Boards (RRB), Institute of Banking Personnel Selection (IBPS), or any other recruitment agency</strong>.
               </p>
             </div>
           </section>
@@ -684,7 +705,7 @@ export function TermsOfUsePage() {
                 <strong>Always verify with the official notification:</strong> Candidates are strictly advised to download and read the official recruitment notification PDF issued by the respective recruiting commission before paying application fees or submitting credentials.
               </li>
               <li>
-                <strong>No guarantee of completeness:</strong> In the event of any discrepancy between information published on JobAlert.in and the official government gazette, the official gazette shall prevail.
+                <strong>No guarantee of completeness:</strong> In the event of any discrepancy between information published on JobAlert and the official government gazette, the official gazette shall prevail.
               </li>
             </ul>
           </section>
@@ -694,7 +715,7 @@ export function TermsOfUsePage() {
               <ShieldCheck className="text-[#FF7A00]" size={18} /> 4. Limitation of Liability
             </h2>
             <p>
-              Under no circumstances shall JobAlert.in, its founders, operators, or contributors be held liable for:
+              Under no circumstances shall JobAlert, its founders, operators, or contributors be held liable for:
             </p>
             <ul className="list-disc pl-5 space-y-2 text-xs sm:text-sm text-[#475569]">
               <li>Any direct, indirect, incidental, consequential, or punitive damages resulting from your use of or inability to use the site.</li>
@@ -708,7 +729,7 @@ export function TermsOfUsePage() {
               <Lock className="text-[#FF7A00]" size={18} /> 5. Intellectual Property &amp; Fair Use
             </h2>
             <p>
-              All trademarks, organization logos (such as SSC, UPSC, RRB, SBI, Indian Army), department names, and exam titles displayed on this site belong to their respective statutory owners. They are referenced on JobAlert.in solely under fair use for informational identification and reporting purposes.
+              All trademarks, organization logos (such as SSC, UPSC, RRB, SBI, Indian Army), department names, and exam titles displayed on this site belong to their respective statutory owners. They are referenced on JobAlert solely under fair use for informational identification and reporting purposes.
             </p>
           </section>
 
@@ -720,7 +741,7 @@ export function TermsOfUsePage() {
               For legal inquiries, copyright notices, or terms clarifications, please email:
             </p>
             <div className="p-4 bg-[#F8FAFC] border border-gray-200/80 rounded-xl">
-              <p className="font-bold text-[#1A3C6E]">JobAlert.in Legal Team</p>
+              <p className="font-bold text-[#1A3C6E]">JobAlert Legal Team</p>
               <p className="text-xs sm:text-sm text-[#475569] mt-0.5">Email: <a href="mailto:jobalert66@gmail.com" className="font-bold text-[#FF7A00] underline">jobalert66@gmail.com</a></p>
             </div>
           </section>
@@ -775,7 +796,7 @@ export function SitemapPage() {
       icon: Info,
       color: 'text-emerald-600 bg-emerald-50 border-emerald-100',
       links: [
-        { title: 'About JobAlert.in', path: '/about', desc: 'Our mission, who we are, and aggregation model' },
+        { title: 'About JobAlert', path: '/about', desc: 'Our mission, who we are, and aggregation model' },
         { title: 'Contact Us & Feedback', path: '/contact', desc: 'Direct support, error reporting & contact form' },
         { title: 'Privacy Policy', path: '/privacy-policy', desc: 'Data handling, cookies & advertising standards' },
         { title: 'Terms of Use & Disclaimer', path: '/terms-of-use', desc: 'Terms of service, liability & verification rules' },
@@ -798,10 +819,15 @@ export function SitemapPage() {
 
   return (
     <div className="bg-[#F8FAFC] min-h-screen pb-16">
+            <SEO
+        title="HTML Sitemap - Complete Site Directory | JobAlert"
+        description="Browse the complete JobAlert directory. Find direct links to government job categories, exam results, admit cards, syllabi, answer keys, and policies."
+        canonicalPath="/sitemap"
+      />
       <PageHeader
         badge="Site Directory"
         title="HTML Sitemap"
-        subtitle="Quick access directory to all portals, exam milestones, category filters, and legal policies on JobAlert.in."
+        subtitle="Quick access directory to all portals, exam milestones, category filters, and legal policies on JobAlert."
         icon={Map}
       />
 
@@ -876,10 +902,15 @@ export function SitemapPage() {
 export function DisclaimerPage() {
   return (
     <div className="bg-[#F8FAFC] min-h-screen pb-16">
+            <SEO
+        title="Non-Affiliation Disclaimer & Legal Notice | JobAlert"
+        description="Read the official JobAlert disclaimer regarding our independent informational status, content accuracy, third-party government links, and limitations."
+        canonicalPath="/disclaimer"
+      />
       <PageHeader
         badge="Legal Notice"
         title="Disclaimer"
-        subtitle="Important information about content accuracy, third-party links, and the limitations of liability for JobAlert.in."
+        subtitle="Important information about content accuracy, third-party links, and the limitations of liability for JobAlert."
         icon={FileQuestion}
       />
 
@@ -888,38 +919,38 @@ export function DisclaimerPage() {
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 flex items-start gap-3">
           <AlertCircle size={20} className="text-amber-500 flex-shrink-0 mt-0.5" />
           <p className="text-sm text-amber-800 leading-relaxed">
-            JobAlert.in is an <strong>independent information aggregator</strong> and is not affiliated with, endorsed by, or representing any government body, recruitment board, or official examining authority.
+            JobAlert is an <strong>independent information aggregator</strong> and is not affiliated with, endorsed by, or representing any government body, recruitment board, or official examining authority.
           </p>
         </div>
 
         {[
           {
             title: "Accuracy of Information",
-            content: "All recruitment notifications, exam dates, eligibility criteria, and result information published on JobAlert.in are sourced from publicly available official government notifications. While we make every effort to ensure accuracy and timeliness, we cannot guarantee that all information is complete, current, or free from errors. Users are strongly advised to verify all details directly from the official website of the relevant recruitment body before taking any action.",
+            content: "All recruitment notifications, exam dates, eligibility criteria, and result information published on JobAlert are sourced from publicly available official government notifications. While we make every effort to ensure accuracy and timeliness, we cannot guarantee that all information is complete, current, or free from errors. Users are strongly advised to verify all details directly from the official website of the relevant recruitment body before taking any action.",
           },
           {
             title: "No Official Affiliation",
-            content: "JobAlert.in is not the official website of any government department, ministry, PSU, UPSC, SSC, IBPS, RRB, state PSC, or any other recruitment authority. Any resemblance to or mention of official entities is purely for informational reference. We do not represent, speak for, or act on behalf of any such organisation.",
+            content: "JobAlert is not the official website of any government department, ministry, PSU, UPSC, SSC, IBPS, RRB, state PSC, or any other recruitment authority. Any resemblance to or mention of official entities is purely for informational reference. We do not represent, speak for, or act on behalf of any such organisation.",
           },
           {
             title: "Third-Party Links",
-            content: "This website may contain links to external websites, official portals, and PDF documents hosted by government authorities. These links are provided for user convenience only. JobAlert.in does not control the content, availability, or accuracy of third-party websites and accepts no responsibility for any loss or damage arising from their use.",
+            content: "This website may contain links to external websites, official portals, and PDF documents hosted by government authorities. These links are provided for user convenience only. JobAlert does not control the content, availability, or accuracy of third-party websites and accepts no responsibility for any loss or damage arising from their use.",
           },
           {
             title: "No Guarantee of Employment",
-            content: "Publishing a recruitment notification on JobAlert.in does not constitute a guarantee of employment, selection, or any form of assurance of results. The selection process is entirely managed by the respective recruiting authority. JobAlert.in has no role in the evaluation, shortlisting, or appointment of candidates.",
+            content: "Publishing a recruitment notification on JobAlert does not constitute a guarantee of employment, selection, or any form of assurance of results. The selection process is entirely managed by the respective recruiting authority. JobAlert has no role in the evaluation, shortlisting, or appointment of candidates.",
           },
           {
             title: "Content Updates & Availability",
-            content: "Recruitment landscapes change frequently. Notifications may be cancelled, postponed, or modified by the issuing authority without prior notice. JobAlert.in endeavours to update listings promptly but cannot be held responsible for delays, missed updates, or outdated information.",
+            content: "Recruitment landscapes change frequently. Notifications may be cancelled, postponed, or modified by the issuing authority without prior notice. JobAlert endeavours to update listings promptly but cannot be held responsible for delays, missed updates, or outdated information.",
           },
           {
             title: "Limitation of Liability",
-            content: "To the fullest extent permitted by law, JobAlert.in, its owners, editors, and contributors shall not be liable for any direct, indirect, incidental, consequential, or special damages arising from the use of, or inability to use, the information on this website.",
+            content: "To the fullest extent permitted by law, JobAlert, its owners, editors, and contributors shall not be liable for any direct, indirect, incidental, consequential, or special damages arising from the use of, or inability to use, the information on this website.",
           },
           {
             title: "Changes to This Disclaimer",
-            content: "JobAlert.in reserves the right to update or modify this disclaimer at any time without prior notice. Continued use of the website after any changes constitutes your acceptance of the revised disclaimer.",
+            content: "JobAlert reserves the right to update or modify this disclaimer at any time without prior notice. Continued use of the website after any changes constitutes your acceptance of the revised disclaimer.",
           },
         ].map((section) => (
           <div key={section.title} className="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-6 sm:p-8">
