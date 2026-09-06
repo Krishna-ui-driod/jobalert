@@ -312,9 +312,9 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
       }
 
       // Sync exam_links
+      const validLinks = examLinks.filter(l => l.label.trim() && l.url.trim())
       if (examId) {
         await supabase.from('exam_links').delete().eq('exam_id', examId)
-        const validLinks = examLinks.filter(l => l.label.trim() && l.url.trim())
         if (validLinks.length > 0) {
           await supabase.from('exam_links').insert(
             validLinks.map((l, i) => ({ exam_id: examId!, label: l.label.trim(), url: l.url.trim(), display_order: i }))
@@ -327,6 +327,22 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
         const ext = pdfFile.name.split('.').pop()
         const path = `exams/${examId}/${Date.now()}.${ext}`
         await supabase.storage.from('pdfs').upload(path, pdfFile, { upsert: true })
+      }
+
+      // Non-blocking broadcast to Telegram Channels on new exam creation
+      if (!exam && examId) {
+        fetch('/api/telegram-broadcast', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contentType: 'new_exam',
+            exam: {
+              ...payload,
+              id: examId,
+              official_link: validLinks[0]?.url || null,
+            },
+          }),
+        }).catch((err) => console.warn('[Telegram Broadcast] Background trigger error:', err))
       }
 
       onSuccess()

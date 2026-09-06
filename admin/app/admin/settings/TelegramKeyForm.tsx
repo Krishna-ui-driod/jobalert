@@ -83,16 +83,37 @@ export default function TelegramKeyForm() {
         body: JSON.stringify({
           contentType: 'test',
           notification: {
-            title: 'JobAlert Telegram Integration Test',
+            title: 'JobAlert Telegram Multi-Channel Integration Test',
             type: 'result',
-            action_link: 'https://jobalert.in',
+            action_link: 'https://jobalety.me',
           },
         }),
       })
 
       const json = await res.json()
-      if (res.ok && (json.ok || json.status === 200)) {
-        setTestResult({ success: true, message: 'Test message sent successfully to your Telegram channel!' })
+      if (res.ok && json.results && Array.isArray(json.results)) {
+        const details = json.results
+          .map((r: any) => `${r.chatId}: ${r.ok ? '✅ ' + (r.description || 'Delivered') : '❌ ' + (r.description || 'Failed')}`)
+          .join(' | ')
+
+        if (json.allOk) {
+          setTestResult({
+            success: true,
+            message: `✅ Test message delivered to all ${json.total} channel(s): ${details}`,
+          })
+        } else if (json.ok) {
+          setTestResult({
+            success: false,
+            message: `⚠️ Partial Delivery (${json.sent}/${json.total} channels reached): ${details}`,
+          })
+        } else {
+          setTestResult({
+            success: false,
+            message: `❌ Failed to deliver to channels: ${details}`,
+          })
+        }
+      } else if (res.ok && (json.ok || json.status === 200)) {
+        setTestResult({ success: true, message: '✅ Test message sent successfully to your Telegram channel!' })
       } else {
         setTestResult({
           success: false,
@@ -121,7 +142,7 @@ export default function TelegramKeyForm() {
               Telegram Broadcast Settings
             </h2>
             <p className="text-xs text-[#5B6880] mt-0.5">
-              Enter your Bot Token and one or more Channel / Group IDs (comma-separated) to broadcast to multiple groups simultaneously.
+              Enter your Bot Token and one or more Channel / Group IDs (comma-separated) to broadcast to multiple channels simultaneously.
             </p>
           </div>
         </div>
@@ -147,18 +168,18 @@ export default function TelegramKeyForm() {
 
       {testResult && (
         <div
-          className={`border text-xs px-4 py-3 rounded-xl flex items-center gap-2 ${
+          className={`border text-xs px-4 py-3 rounded-xl flex items-start gap-2 ${
             testResult.success
               ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
               : 'bg-red-50 border-red-200 text-red-800'
           }`}
         >
           {testResult.success ? (
-            <Check size={15} className="text-emerald-600 flex-shrink-0" />
+            <Check size={16} className="text-emerald-600 flex-shrink-0 mt-0.5" />
           ) : (
-            <AlertCircle size={15} className="text-red-600 flex-shrink-0" />
+            <AlertCircle size={16} className="text-red-600 flex-shrink-0 mt-0.5" />
           )}
-          <span>{testResult.message}</span>
+          <span className="leading-relaxed">{testResult.message}</span>
         </div>
       )}
 
@@ -201,8 +222,25 @@ export default function TelegramKeyForm() {
             onChange={(e) => setChatId(e.target.value)}
             placeholder="e.g. -1003858978389, -1001234567890, @yourchannel"
           />
+          {chatId.trim().length > 0 && (
+            <div className="flex items-center gap-1.5 flex-wrap pt-1.5">
+              <span className="text-[11px] font-semibold text-[#1A3C6E]">Target Channels:</span>
+              {chatId
+                .split(/[,;\n\r|]+/)
+                .map((id) => id.trim())
+                .filter(Boolean)
+                .map((id, idx) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center text-[11px] font-mono bg-sky-50 border border-sky-200 text-sky-800 px-2 py-0.5 rounded-md"
+                  >
+                    {id}
+                  </span>
+                ))}
+            </div>
+          )}
           <p className="text-[11px] text-[#5B6880] mt-1">
-            💡 Add multiple IDs separated by commas — broadcast will be sent to <b>all channels at once</b>.
+            💡 Add multiple IDs separated by commas, semicolons, or newlines (e.g. <code>-1003858978389, @Jobalerttech</code>). Broadcasts will be sent to <b>all channels simultaneously</b>.
           </p>
         </div>
 

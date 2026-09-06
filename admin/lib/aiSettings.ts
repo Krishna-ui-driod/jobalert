@@ -207,6 +207,7 @@ export async function saveAiSettings(
 
   const telegram_bot_token =
     typeof newSettings.telegram_bot_token === 'string' &&
+    newSettings.telegram_bot_token.trim().length > 0 &&
     !newSettings.telegram_bot_token.includes('••••')
       ? newSettings.telegram_bot_token.trim()
       : current.telegram_bot_token || ''

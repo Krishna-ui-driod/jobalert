@@ -13,6 +13,12 @@ export const runtime = 'nodejs'
 export async function GET() {
   try {
     const settings = await getAiSettings()
+    const hasToken = Boolean(settings.telegram_bot_token && settings.telegram_bot_token.trim().length > 0)
+    const maskedToken = hasToken
+      ? (settings.telegram_bot_token!.length > 10
+          ? `${settings.telegram_bot_token!.slice(0, 6)}••••••••${settings.telegram_bot_token!.slice(-4)}`
+          : '••••••••')
+      : ''
 
     return NextResponse.json({
       success: true,
@@ -22,8 +28,8 @@ export async function GET() {
         // Write-only: no key value or masked key returned
         has_api_key: Boolean(settings.ai_api_key && settings.ai_api_key.trim().length > 0),
         telegram_chat_id: settings.telegram_chat_id || '',
-        // Telegram token existence indicator only
-        has_telegram_token: Boolean(settings.telegram_bot_token && settings.telegram_bot_token.trim().length > 0),
+        has_telegram_token: hasToken,
+        telegram_bot_token_masked: maskedToken,
         auto_delete_enabled: settings.auto_delete_enabled ?? false,
         auto_delete_days: settings.auto_delete_days ?? 70,
         last_updated: settings.last_updated,
@@ -62,22 +68,6 @@ export async function POST(req: NextRequest) {
       auto_delete_enabled,
       auto_delete_days,
     })
-
-    // Non-blocking: sync telegram_chat_id to site_settings for the public frontend
-    try {
-      const supabase = createClient()
-      if (telegram_chat_id !== undefined) {
-        await supabase
-          .from('site_settings')
-          .update({
-            telegram_url: telegram_chat_id || undefined,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', 'default')
-      }
-    } catch {
-      // Non-blocking fallback — site_settings sync is best-effort
-    }
 
     return NextResponse.json({
       success: true,

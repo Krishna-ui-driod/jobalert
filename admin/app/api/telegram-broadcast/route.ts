@@ -3,15 +3,42 @@ import { getAiSettings } from '@/lib/aiSettings'
 
 export const runtime = 'nodejs'
 
+function normalizeChatId(raw: string): string {
+  let cleaned = raw.trim()
+  if (!cleaned) return ''
+  // Strip wrapping quotes or brackets
+  cleaned = cleaned.replace(/^['"\[]+|['"\]]+$/g, '').trim()
+  // Handle full Telegram URL e.g. https://t.me/channel_name -> @channel_name
+  if (cleaned.includes('t.me/')) {
+    const parts = cleaned.split('t.me/')
+    const after = parts[parts.length - 1].replace(/^\/+|\/+$/g, '').split(/[?#]/)[0]
+    if (after && !after.startsWith('+')) {
+      return `@${after}`
+    }
+  }
+  // Handle usernames without @ (if not starting with - or + and not purely numeric)
+  if (!cleaned.startsWith('-') && !cleaned.startsWith('@') && !/^\d+$/.test(cleaned)) {
+    return `@${cleaned}`
+  }
+  return cleaned
+}
+
+function parseChatIds(raw: string): string[] {
+  if (!raw) return []
+  // Split on commas, semicolons, newlines, or pipes
+  const list = raw
+    .split(/[,;\n\r|]+/)
+    .map(normalizeChatId)
+    .filter(id => id.length > 0)
+  // Deduplicate preserving order
+  return Array.from(new Set(list))
+}
+
 async function getTelegramCredentials() {
   const settings = await getAiSettings()
   const token = settings.telegram_bot_token || process.env.TELEGRAM_BOT_TOKEN || '8814717040:AAEk9Q3HtzZjn9p-smtvDLK-vBkxh22SNiM'
   const rawChatIds = settings.telegram_chat_id || process.env.TELEGRAM_CHANNEL_ID || '-1003858978389'
-  // Support comma-separated list of channel/group IDs
-  const chatIds = rawChatIds
-    .split(',')
-    .map((id: string) => id.trim())
-    .filter((id: string) => id.length > 0)
+  const chatIds = parseChatIds(rawChatIds)
   return { token, chatIds }
 }
 
@@ -47,7 +74,7 @@ async function sendTelegram(message: string) {
   }
 
   const apiUrl = `https://api.telegram.org/bot${token}/sendMessage`
-  const results: { chatId: string; ok: boolean; status?: number }[] = []
+  const results: { chatId: string; ok: boolean; status?: number; description?: string }[] = []
 
   for (const chatId of chatIds) {
     try {
@@ -62,17 +89,23 @@ async function sendTelegram(message: string) {
         }),
       })
       const data = await res.json()
-      results.push({ chatId, ok: res.ok && data.ok, status: res.status })
-      if (!res.ok || !data.ok) {
+      const isSuccess = Boolean(res.ok && data.ok)
+      results.push({
+        chatId,
+        ok: isSuccess,
+        status: res.status,
+        description: data.description || (isSuccess ? 'Delivered' : 'Failed'),
+      })
+      if (!isSuccess) {
         console.warn(`[Telegram] Failed for chat ${chatId}:`, data)
       }
     } catch (err: any) {
       console.error(`[Telegram] Network error for chat ${chatId}:`, err)
-      results.push({ chatId, ok: false })
+      results.push({ chatId, ok: false, description: err.message || 'Network error' })
     }
   }
 
-  const allOk = results.every(r => r.ok)
+  const allOk = results.length > 0 && results.every(r => r.ok)
   const anyOk = results.some(r => r.ok)
   return {
     ok: anyOk,
