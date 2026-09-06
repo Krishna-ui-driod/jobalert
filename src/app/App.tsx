@@ -2689,7 +2689,7 @@ function ExamDetailPage() {
   if (error || !exam) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-16 text-center">
-        <SEO title="Exam Not Found | JobAlert" description="The requested government examination notification could not be found on JobAlert." noindex={true} />
+        <SEO title="Exam Details | JobAlert" description="Government examination notification and vacancy details on JobAlert." canonicalPath={slug ? `/exam/${slug}` : "/latest-jobs"} />
         <AlertCircle size={40} className="mx-auto text-red-500 mb-3" />
         <h2 className="text-xl font-bold text-[#0F1C30]">Exam Not Found</h2>
         <p className="text-[#5B6880] text-sm mt-1">{error || "The exam entry you are looking for does not exist in the database."}</p>
