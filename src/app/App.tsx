@@ -437,7 +437,7 @@ function SearchAutocomplete({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 mb-0.5">
                         <span className="text-[10px] font-bold text-[#1A3C6E] bg-blue-50 px-2 py-0.5 rounded">
-                          {item.categories?.name ?? "General"}
+                          {item.categories?.name ?? ""}
                         </span>
                         {item.department && (
                           <span className="text-[11px] text-[#5B6880] truncate">{item.department}</span>
@@ -1446,10 +1446,13 @@ function HomeJobListings({
                 className="group bg-white rounded-2xl border border-[#1A3C6E]/12 p-5 shadow-sm hover:shadow-md hover:border-[#FF7A00]/40 transition-all cursor-pointer flex flex-col justify-between"
               >
                 <div>
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <span className="text-xs font-bold text-[#1A3C6E] bg-blue-50 px-2.5 py-0.5 rounded-md truncate max-w-[60%]">
-                      {exam.categories?.name ?? "General"}
-                    </span>
+                  {/* Category + Status row — collapses cleanly when no category */}
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    {exam.categories?.name ? (
+                      <span className="text-xs font-bold text-[#1A3C6E] bg-blue-50 px-2.5 py-0.5 rounded-md truncate max-w-[60%]">
+                        {exam.categories.name}
+                      </span>
+                    ) : <span />}
                     <StatusTag status={jobStatus} />
                   </div>
 
@@ -1463,27 +1466,6 @@ function HomeJobListings({
                     </p>
                   )}
 
-                  {/* Job type & All India tags */}
-                  {(exam.is_all_india || (exam.exam_job_tags && exam.exam_job_tags.length > 0)) && (
-                    <div className="flex flex-wrap gap-1.5 mb-3">
-                      {exam.is_all_india && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-600 border border-blue-100">
-                          🇮🇳 All India
-                        </span>
-                      )}
-                      {exam.exam_job_tags?.map((ejt) =>
-                        ejt.job_tags ? (
-                          <span
-                            key={ejt.job_tags.id}
-                            className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold"
-                            style={{ backgroundColor: ejt.job_tags.color + "18", color: ejt.job_tags.color }}
-                          >
-                            ● {ejt.job_tags.name}
-                          </span>
-                        ) : null
-                      )}
-                    </div>
-                  )}
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-gray-100 text-xs mt-2">
@@ -1567,106 +1549,23 @@ function LatestJobsPage({
         </p>
       </div>
 
-      {/* Filter Bar */}
-      <div className="bg-white rounded-2xl p-5 border border-[#1A3C6E]/10 shadow-sm mb-8 space-y-4">
-        <div className="flex flex-col md:flex-row gap-4 justify-between items-stretch md:items-center">
-          {/* Search */}
-          <div className="flex items-center bg-[#F4F5F7] border border-gray-200 rounded-xl px-3.5 py-2.5 flex-1 max-w-md">
-            <Search size={16} className="text-[#1A3C6E]/40 mr-2 flex-shrink-0" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by exam name or department..."
-              className="bg-transparent text-[#0F1C30] placeholder-gray-400 text-sm outline-none w-full"
-            />
-            {searchQuery && (
-              <button onClick={() => setSearchQuery("")} className="text-gray-400 hover:text-gray-600">
-                <X size={14} />
-              </button>
-            )}
-          </div>
-
-          {/* Quick Dropdown on smaller screens / fast select */}
-          {allJobTags.length > 0 && (
-            <div className="flex items-center gap-2 flex-shrink-0">
-              <span className="text-xs font-bold text-[#5B6880] uppercase tracking-wider">Role Dropdown:</span>
-              <select
-                value={selectedTag}
-                onChange={(e) => setSelectedTag(e.target.value)}
-                aria-label="Filter by Job Role Dropdown"
-                className="bg-[#F4F5F7] border border-gray-200 text-xs font-semibold text-[#0F1C30] rounded-xl px-3 py-2 outline-none focus:border-[#FF7A00] cursor-pointer"
-              >
-                <option value="All">All Roles ({exams.length})</option>
-                {allJobTags.map((tag) => (
-                  <option key={tag.id} value={tag.slug}>
-                    {tag.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+      {/* Filter Bar — compact inline search */}
+      <div className="mb-8">
+        <div className="flex items-center bg-white border border-[#1A3C6E]/10 rounded-2xl px-4 py-3 shadow-sm gap-2">
+          <Search size={16} className="text-[#1A3C6E]/40 flex-shrink-0" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by exam name or department..."
+            className="bg-transparent text-[#0F1C30] placeholder-gray-400 text-sm outline-none flex-1"
+          />
+          {searchQuery && (
+            <button onClick={() => setSearchQuery("")} className="text-gray-400 hover:text-gray-600">
+              <X size={14} />
+            </button>
           )}
         </div>
-
-        {/* Job Type Tag Filter (Single row initially + 10 more button) */}
-        {allJobTags.length > 0 && (
-          <div className="pt-3 border-t border-gray-100">
-            <div className="flex flex-wrap gap-2 items-center">
-              <span className="text-xs font-bold text-[#5B6880] uppercase tracking-wider mr-1">Role:</span>
-              <button
-                onClick={() => setSelectedTag("All")}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
-                  selectedTag === "All"
-                    ? "bg-[#FF7A00] border-[#FF7A00] text-white shadow-sm"
-                    : "bg-white border-gray-200 text-[#5B6880] hover:border-[#FF7A00]"
-                }`}
-              >
-                All Roles
-              </button>
-              {visibleTags.map((tag) => {
-                const active = selectedTag === tag.slug;
-                return (
-                  <button
-                    key={tag.id}
-                    onClick={() => setSelectedTag(tag.slug)}
-                    className="px-3 py-1.5 rounded-full text-xs font-semibold border transition-all"
-                    style={
-                      active
-                        ? { backgroundColor: tag.color, borderColor: tag.color, color: "white" }
-                        : { backgroundColor: "white", borderColor: tag.color + "40", color: tag.color }
-                    }
-                  >
-                    ● {tag.name}
-                  </button>
-                );
-              })}
-
-              {/* +10 More Button */}
-              {hasMoreTags && (
-                <button
-                  type="button"
-                  onClick={() => setTagLimit((prev) => prev + 10)}
-                  className="px-3 py-1.5 rounded-full text-xs font-bold text-[#1A3C6E] bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-all flex items-center gap-1 shadow-sm cursor-pointer"
-                >
-                  <span>+10 More Roles</span>
-                  <ChevronDown size={13} />
-                </button>
-              )}
-
-              {/* Show Less Button */}
-              {isTagExpanded && (
-                <button
-                  type="button"
-                  onClick={() => setTagLimit(8)}
-                  className="px-3 py-1.5 rounded-full text-xs font-semibold text-gray-500 hover:text-gray-800 bg-gray-100 hover:bg-gray-200 border border-gray-200 transition-all flex items-center gap-1 cursor-pointer"
-                >
-                  <span>Show Less</span>
-                  <ChevronUp size={13} />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Error state */}
@@ -1699,10 +1598,12 @@ function LatestJobsPage({
                 className="group bg-white rounded-2xl border border-[#1A3C6E]/12 p-5 shadow-sm hover:shadow-md hover:border-[#FF7A00]/40 transition-all cursor-pointer flex flex-col justify-between"
               >
                 <div>
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <span className="text-xs font-bold text-[#1A3C6E] bg-blue-50 px-2.5 py-0.5 rounded-md truncate max-w-[60%]">
-                      {exam.categories?.name ?? "General"}
-                    </span>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    {exam.categories?.name ? (
+                      <span className="text-xs font-bold text-[#1A3C6E] bg-blue-50 px-2.5 py-0.5 rounded-md truncate max-w-[60%]">
+                        {exam.categories.name}
+                      </span>
+                    ) : <span />}
                     <StatusTag status={jobStatus} />
                   </div>
 
@@ -1716,26 +1617,7 @@ function LatestJobsPage({
                     </p>
                   )}
 
-                  {(exam.is_all_india || (exam.exam_job_tags && exam.exam_job_tags.length > 0)) && (
-                    <div className="flex flex-wrap gap-1.5 mb-3">
-                      {exam.is_all_india && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-600 border border-blue-100">
-                          🇮🇳 All India
-                        </span>
-                      )}
-                      {exam.exam_job_tags?.map((ejt) =>
-                        ejt.job_tags ? (
-                          <span
-                            key={ejt.job_tags.id}
-                            className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold"
-                            style={{ backgroundColor: ejt.job_tags.color + "18", color: ejt.job_tags.color }}
-                          >
-                            ● {ejt.job_tags.name}
-                          </span>
-                        ) : null
-                      )}
-                    </div>
-                  )}
+
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-gray-100 text-xs mt-2">
@@ -2033,10 +1915,12 @@ function TagFilteredExamsPage({
               >
                 <div>
                   {/* Category Pill + Status */}
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <span className="text-xs font-bold text-[#1A3C6E] bg-blue-50 px-2.5 py-0.5 rounded-md truncate max-w-[60%]">
-                      {exam.categories?.name ?? "General"}
-                    </span>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    {exam.categories?.name ? (
+                      <span className="text-xs font-bold text-[#1A3C6E] bg-blue-50 px-2.5 py-0.5 rounded-md truncate max-w-[60%]">
+                        {exam.categories.name}
+                      </span>
+                    ) : <span />}
                     <StatusTag status={jobStatus} />
                   </div>
 
@@ -2052,31 +1936,6 @@ function TagFilteredExamsPage({
                     </p>
                   )}
 
-                  {/* All Accumulated Tags (Role + Status) */}
-                  {(exam.is_all_india || (exam.exam_job_tags && exam.exam_job_tags.length > 0)) && (
-                    <div className="flex flex-wrap gap-1.5 mb-3">
-                      {exam.is_all_india && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-600 border border-blue-100">
-                          🇮🇳 All India
-                        </span>
-                      )}
-                      {exam.exam_job_tags?.map((ejt) =>
-                        ejt.job_tags ? (
-                          <span
-                            key={ejt.job_tags.id}
-                            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold shadow-2xs"
-                            style={{
-                              backgroundColor: ejt.job_tags.color + "18",
-                              color: ejt.job_tags.color,
-                              border: `1px solid ${ejt.job_tags.color}35`,
-                            }}
-                          >
-                            ● {ejt.job_tags.name}
-                          </span>
-                        ) : null
-                      )}
-                    </div>
-                  )}
                 </div>
 
                 {/* Footer Bar */}
@@ -2237,86 +2096,7 @@ function CategoryPage({
       </div>
 
       {/* Filter Chips Container */}
-      {activeJobTags.length > 0 && (
-        <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#1A3C6E]/10 shadow-sm mb-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#1A3C6E]">
-              Filter by Job Role / Type:
-            </label>
-            {/* Quick Role Dropdown */}
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold text-[#5B6880] uppercase tracking-wider">Dropdown:</span>
-              <select
-                value={selectedTag}
-                onChange={(e) => setSearchParams({ cat: selectedCategory, tag: e.target.value })}
-                aria-label="Filter by Job Role or Type Dropdown"
-                className="bg-[#F4F5F7] border border-gray-200 text-xs font-semibold text-[#0F1C30] rounded-xl px-3 py-1.5 outline-none focus:border-[#FF7A00] cursor-pointer"
-              >
-                <option value="All">All Job Types</option>
-                {activeJobTags.map((tag) => (
-                  <option key={tag.id} value={tag.slug}>
-                    {tag.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
 
-          <div className="flex flex-wrap gap-2 items-center">
-            <button
-              onClick={() => setSearchParams({ cat: selectedCategory, tag: "All" })}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
-                selectedTag === "All"
-                  ? "bg-[#FF7A00] border-[#FF7A00] text-white shadow-sm"
-                  : "bg-white border-gray-200 text-[#5B6880] hover:border-[#FF7A00]"
-              }`}
-            >
-              All Job Types
-            </button>
-            {visibleJobTags.map((tag) => {
-              const active = selectedTag === tag.slug;
-              return (
-                <button
-                  key={tag.id}
-                  onClick={() => setSearchParams({ cat: selectedCategory, tag: tag.slug })}
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer"
-                  style={
-                    active
-                      ? { backgroundColor: tag.color, borderColor: tag.color, color: "white" }
-                      : { backgroundColor: "white", borderColor: tag.color + "40", color: tag.color }
-                  }
-                >
-                  ● {tag.name}
-                </button>
-              );
-            })}
-
-            {/* + More Roles Button */}
-            {hasMoreJobTags && (
-              <button
-                type="button"
-                onClick={() => setTagLimit((prev) => (prev !== null ? prev + 10 : defaultLimit + 10))}
-                className="px-3 py-1.5 rounded-full text-xs font-bold text-[#1A3C6E] bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-all flex items-center gap-1 shadow-sm cursor-pointer"
-              >
-                <span>+{activeJobTags.length - currentLimit > 10 ? 10 : activeJobTags.length - currentLimit} More</span>
-                <ChevronDown size={13} />
-              </button>
-            )}
-
-            {/* Show Less Roles */}
-            {isTagExpanded && (
-              <button
-                type="button"
-                onClick={() => setTagLimit(null)}
-                className="px-3 py-1.5 rounded-full text-xs font-semibold text-gray-500 hover:text-gray-800 bg-gray-100 hover:bg-gray-200 border border-gray-200 transition-all flex items-center gap-1 cursor-pointer"
-              >
-                <span>Show Less</span>
-                <ChevronUp size={13} />
-              </button>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Filtered Exams Cards Grid */}
       <div className="bg-white rounded-2xl border border-[#1A3C6E]/12 shadow-sm overflow-hidden p-6">
@@ -2354,9 +2134,13 @@ function CategoryPage({
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="text-xs font-bold text-[#1A3C6E] bg-blue-50 px-2.5 py-0.5 rounded-md truncate max-w-[60%]">
-                        {exam.categories?.name ?? "General"}
-                      </span>
+                      {exam.categories?.name ? (
+                        <span className="text-xs font-bold text-[#1A3C6E] bg-blue-50 px-2.5 py-0.5 rounded-md truncate max-w-[60%]">
+                          {exam.categories.name}
+                        </span>
+                      ) : (
+                        <span />
+                      )}
                       <StatusTag status={jobStatus} />
                     </div>
 
@@ -2365,27 +2149,7 @@ function CategoryPage({
                     </h4>
                     <p className="text-[#5B6880] text-xs font-medium mb-3 truncate">{exam.department ?? "Government Department"}</p>
 
-                    {/* Job type tags */}
-                    {(exam.is_all_india || (exam.exam_job_tags && exam.exam_job_tags.length > 0)) && (
-                      <div className="flex flex-wrap gap-1.5 mb-3">
-                        {exam.is_all_india && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-600 border border-blue-100">
-                            🇮🇳 All India
-                          </span>
-                        )}
-                        {exam.exam_job_tags?.map((ejt) =>
-                          ejt.job_tags ? (
-                            <span
-                              key={ejt.job_tags.id}
-                              className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold"
-                              style={{ backgroundColor: ejt.job_tags.color + "18", color: ejt.job_tags.color }}
-                            >
-                              ● {ejt.job_tags.name}
-                            </span>
-                          ) : null
-                        )}
-                      </div>
-                    )}
+
                   </div>
 
                   <div className="flex items-center justify-between pt-3 border-t border-gray-100 text-xs">
@@ -2778,11 +2542,7 @@ function ExamDetailPage() {
             </span>
           )}
           <StatusTag status={jobStatus} />
-          {exam.is_all_india && (
-            <span className="bg-blue-50 text-blue-600 border border-blue-100 text-xs font-bold px-3 py-1 rounded-full">
-              🇮🇳 All India Recruitment
-            </span>
-          )}
+
         </div>
 
         <h1 className="text-2xl md:text-3xl font-extrabold text-[#0F1C30] leading-tight mb-2" style={{ fontFamily: "'Poppins', sans-serif" }}>
@@ -2795,23 +2555,7 @@ function ExamDetailPage() {
           </p>
         )}
 
-        {/* Dynamic Job Type Tags */}
-        {exam.exam_job_tags && exam.exam_job_tags.length > 0 && (
-          <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-gray-100">
-            <span className="text-xs font-bold uppercase text-[#5B6880] self-center mr-1">Job Type:</span>
-            {exam.exam_job_tags.map((ejt) =>
-              ejt.job_tags ? (
-                <span
-                  key={ejt.job_tags.id}
-                  className="px-3 py-1 rounded-full text-xs font-semibold"
-                  style={{ backgroundColor: ejt.job_tags.color + "18", color: ejt.job_tags.color }}
-                >
-                  ● {ejt.job_tags.name}
-                </span>
-              ) : null
-            )}
-          </div>
-        )}
+
       </div>
 
       {/* Dynamic Key Details Section — renders ONLY if at least 1 box has data */}
@@ -2819,7 +2563,7 @@ function ExamDetailPage() {
         <div className="space-y-4 mb-6">
           {/* Top Row: Short Stat Cards (Total Posts & Last Date to Apply) */}
           {hasShortStats && (
-            <div className={`grid grid-cols-1 ${shortStatsCount === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2'} gap-4`}>
+            <div className={`grid grid-cols-1 ${shortStatsCount >= 2 ? 'sm:grid-cols-2' : ''} gap-4`}>
               {hasVacancy && (
                 <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm text-center flex flex-col items-center justify-center">
                   <div className="w-10 h-10 rounded-lg bg-orange-50 text-[#FF7A00] flex items-center justify-center mb-2">

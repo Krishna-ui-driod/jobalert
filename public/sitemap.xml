@@ -4,84 +4,270 @@
   <!-- Main Portal & Static Canonical Pages -->
   <url>
     <loc>https://jobalety.me/</loc>
-    <lastmod>2026-09-06</lastmod>
+    <lastmod>2026-09-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://jobalety.me/latest-jobs</loc>
-    <lastmod>2026-09-06</lastmod>
+    <lastmod>2026-09-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://jobalety.me/category</loc>
-    <lastmod>2026-09-06</lastmod>
+    <lastmod>2026-09-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://jobalety.me/results</loc>
-    <lastmod>2026-09-06</lastmod>
+    <lastmod>2026-09-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://jobalety.me/admit-card</loc>
-    <lastmod>2026-09-06</lastmod>
+    <lastmod>2026-09-11</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://jobalety.me/syllabus</loc>
-    <lastmod>2026-09-06</lastmod>
+    <lastmod>2026-09-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://jobalety.me/answer-key</loc>
-    <lastmod>2026-09-06</lastmod>
+    <lastmod>2026-09-11</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://jobalety.me/about</loc>
-    <lastmod>2026-09-06</lastmod>
+    <lastmod>2026-09-11</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://jobalety.me/contact</loc>
-    <lastmod>2026-09-06</lastmod>
+    <lastmod>2026-09-11</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://jobalety.me/privacy-policy</loc>
-    <lastmod>2026-09-06</lastmod>
+    <lastmod>2026-09-11</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://jobalety.me/terms-of-use</loc>
-    <lastmod>2026-09-06</lastmod>
+    <lastmod>2026-09-11</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://jobalety.me/disclaimer</loc>
-    <lastmod>2026-09-06</lastmod>
+    <lastmod>2026-09-11</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://jobalety.me/sitemap</loc>
-    <lastmod>2026-09-06</lastmod>
+    <lastmod>2026-09-11</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
 
-  <!-- Live Government Exam Notifications (108 active listings) -->
+  <!-- Live Government Exam Notifications (122 active listings) -->
+  <url>
+    <loc>https://jobalety.me/exam/iit-tirupati-non-teaching-recruitment-2026</loc>
+    <lastmod>2026-09-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/uiic-ao-administrative-officer-scale-i-recruitment-2026</loc>
+    <lastmod>2026-09-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/ssc-chsl-recruitment-2026-notification-out</loc>
+    <lastmod>2026-09-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/rrb-je-cen-04-2026-detailed-notification-apply-online-for-3-993-junior-engineer-dms-posts</loc>
+    <lastmod>2026-09-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/isro-scientist-engineer-sc-recruitment-2026</loc>
+    <lastmod>2026-09-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/ibps-rrb-recruitment-2026-13-745-office-assistant-officer-posts-online-form</loc>
+    <lastmod>2026-09-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/pmbi-recruitment-2026-178-manager-executive-pharmacist-marketing-officer-posts</loc>
+    <lastmod>2026-09-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/csir-ngri-technician-recruitment-2026</loc>
+    <lastmod>2026-09-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/gsl-trainee-project-executive-recruitment-2026</loc>
+    <lastmod>2026-09-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/delhi-high-court-senior-personal-assistant-personal-assistant-recruitment-2026</loc>
+    <lastmod>2026-09-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/indian-post-gds-recruitment-2026-23-757-vacancies-for-bpm-abpm-dak-sevak</loc>
+    <lastmod>2026-09-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/rcfl-apprentice-recruitment-2026-apply-online-for-326-graduate-technician-trade-apprentice-vacancies</loc>
+    <lastmod>2026-09-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/rcfl-apprentice-recruitment-2026</loc>
+    <lastmod>2026-09-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/sbi-so-recruitment-2026</loc>
+    <lastmod>2026-09-11</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/rrb-ntpc-2026-vacancy-approved-5-165-posts</loc>
+    <lastmod>2026-09-08</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/sbi-so-recruitment-2026-apply-online-for-207-specialist-cadre-officer-posts</loc>
+    <lastmod>2026-09-08</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/india-post-gds-recruitment-2026-23-757-vacancies-for-bpm-abpm-dak-sevak</loc>
+    <lastmod>2026-09-07</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/appsc-arunachal-pradesh-group-a-and-b-technical-recruitment-2026</loc>
+    <lastmod>2026-09-07</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/bel-deputy-engineer-recruitment-2026-14-fixed-tenure-posts</loc>
+    <lastmod>2026-09-07</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/rrc-ser-scouts-guides-quota-recruitment-2026</loc>
+    <lastmod>2026-09-07</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/mecl-non-executive-recruitment-2026</loc>
+    <lastmod>2026-09-07</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/ssc-je-recruitment-2026-apply-online-for-1748-junior-engineer-scientific-assistant-posts</loc>
+    <lastmod>2026-09-07</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/tnpsc-ctse-interview-posts-recruitment-2026</loc>
+    <lastmod>2026-09-07</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/pgimer-chandigarh-group-a-b-c-recruitment-2026</loc>
+    <lastmod>2026-09-07</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/psssb-je-recruitment-2026</loc>
+    <lastmod>2026-09-07</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/upsssc-pet-2026-online-form</loc>
+    <lastmod>2026-09-07</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/jkssb-class-iv-mts-recruitment-2026</loc>
+    <lastmod>2026-09-07</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/bank-of-india-specialist-officer-so-recruitment-2026</loc>
+    <lastmod>2026-09-07</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/capf-medical-officer-recruitment-2026</loc>
+    <lastmod>2026-09-07</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/rrc-southern-railway-act-apprentice-recruitment-2026</loc>
+    <lastmod>2026-09-06</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jobalety.me/exam/uksssc-inter-level-recruitment-2026</loc>
+    <lastmod>2026-09-06</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
   <url>
     <loc>https://jobalety.me/exam/rajasthan-palanhar-yojana-2026</loc>
     <lastmod>2026-09-03</lastmod>
@@ -149,12 +335,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://jobalety.me/exam/indian-air-force-ldc-recruitment-2026</loc>
-    <lastmod>2026-08-30</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://jobalety.me/exam/rajasthan-ration-card-download-online</loc>
     <lastmod>2026-08-30</lastmod>
     <changefreq>daily</changefreq>
@@ -180,12 +360,6 @@
   </url>
   <url>
     <loc>https://jobalety.me/exam/uco-bank-so-recruitment-2026-apply-online-for-20-manager-ai-ml-cyber-security-posts</loc>
-    <lastmod>2026-08-30</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jobalety.me/exam/sbi-junior-associate-recruitment-2026</loc>
     <lastmod>2026-08-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
@@ -246,24 +420,6 @@
   </url>
   <url>
     <loc>https://jobalety.me/exam/iocl-executive-recruitment-2026-apply-online-for-470-graduate-engineer-marketing-law-diploma-engineer-posts</loc>
-    <lastmod>2026-08-29</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jobalety.me/exam/ibps-clerk-csa-recruitment-2026-apply-online-for-11-403-customer-service-associate-posts</loc>
-    <lastmod>2026-08-29</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jobalety.me/exam/ibps-clerk-recruitment-2026</loc>
-    <lastmod>2026-08-29</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jobalety.me/exam/isro-ursc-apprentice-recruitment-2026</loc>
     <lastmod>2026-08-29</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
@@ -335,12 +491,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://jobalety.me/exam/sib-junior-officer-recruitment-2026-apply-online-for-junior-officer-business-promotion-officer-posts-ctc-7-85-lakh</loc>
-    <lastmod>2026-08-23</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://jobalety.me/exam/mrpl-assistant-engineer-recruitment-2026</loc>
     <lastmod>2026-08-23</lastmod>
     <changefreq>daily</changefreq>
@@ -361,12 +511,6 @@
   <url>
     <loc>https://jobalety.me/exam/upsc-epfo-apfc-recruitment-2026-apply-online-for-80-assistant-provident-fund-commissioner-posts</loc>
     <lastmod>2026-08-23</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jobalety.me/exam/ibps-clerk-recruitment-2026-11-403-customer-service-associate-csa-vacancy</loc>
-    <lastmod>2026-08-22</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
@@ -396,12 +540,6 @@
   </url>
   <url>
     <loc>https://jobalety.me/exam/nspcl-sr-assistant-officer-sr-assistant-engineer-recruitment-2026</loc>
-    <lastmod>2026-08-22</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jobalety.me/exam/ibps-clerk-csa-recruitment-2026</loc>
     <lastmod>2026-08-22</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
@@ -437,12 +575,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://jobalety.me/exam/uppsc-assistant-professor-professor-medical-education-recruitment-2026</loc>
-    <lastmod>2026-08-21</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://jobalety.me/exam/beml-apprentice-recruitment-2026-apply-online-for-1-346-graduate-diploma-iti-trade-slots</loc>
     <lastmod>2026-08-21</lastmod>
     <changefreq>daily</changefreq>
@@ -450,12 +582,6 @@
   </url>
   <url>
     <loc>https://jobalety.me/exam/upsc-epfo-apfc-recruitment-2026</loc>
-    <lastmod>2026-08-21</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jobalety.me/exam/sbi-clerk-recruitment-2026-notification-out-for-9124-junior-associate-posts</loc>
     <lastmod>2026-08-21</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
@@ -521,12 +647,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://jobalety.me/exam/group-03-sub-engineer-draftsman-lab-technician-other-equivalent-posts-combined-recruitment-exam-2026</loc>
-    <lastmod>2026-08-19</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://jobalety.me/exam/rpsc-1st-grade-teacher-result-2026</loc>
     <lastmod>2026-08-19</lastmod>
     <changefreq>daily</changefreq>
@@ -552,12 +672,6 @@
   </url>
   <url>
     <loc>https://jobalety.me/exam/aai-manager-junior-executive-recruitment-2026</loc>
-    <lastmod>2026-08-18</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jobalety.me/exam/sbi-junior-associates-customer-support-sales-2026-recruitment</loc>
     <lastmod>2026-08-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
@@ -623,12 +737,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://jobalety.me/exam/rsmssb-forester-2026-written-exam-result</loc>
-    <lastmod>2026-08-16</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://jobalety.me/exam/hq-asc-centre-south-bangalore-group-c-recruitment-2026</loc>
     <lastmod>2026-08-15</lastmod>
     <changefreq>daily</changefreq>
@@ -636,18 +744,6 @@
   </url>
   <url>
     <loc>https://jobalety.me/exam/icf-chennai-apprentice-recruitment-2026</loc>
-    <lastmod>2026-08-14</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jobalety.me/exam/neepco-junior-engineer-electrical-mechanical-recruitment-2026</loc>
-    <lastmod>2026-08-14</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jobalety.me/exam/cochin-shipyard-graduate-and-technician-apprentice-notification-2026</loc>
     <lastmod>2026-08-14</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
@@ -679,18 +775,6 @@
   <url>
     <loc>https://jobalety.me/exam/asc-centre-south-bangalore-group-c-civilian-recruitment-2026</loc>
     <lastmod>2026-08-12</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jobalety.me/exam/income-tax-canteen-attendant-recruitment-2026</loc>
-    <lastmod>2026-08-11</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://jobalety.me/exam/recruitment-of-canteen-attendant-in-income-tax-department-mp-cg-region-2026</loc>
-    <lastmod>2026-08-09</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
