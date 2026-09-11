@@ -291,6 +291,8 @@ function formatDate(dateStr) {
 // 1. Home Page
 function renderHomePage(exams, categories) {
   const topExams = exams.slice(0, 12);
+  const homeShareUrl = encodeURIComponent(BASE_URL);
+  const homeShareText = encodeURIComponent('Check out JobAlert for the latest Government Job Notifications, Admit Cards, and Results across India!');
 
   return `
     <section class="text-center py-8 md:py-12">
@@ -332,12 +334,35 @@ function renderHomePage(exams, categories) {
       <div class="flex items-center justify-between mb-6">
         <h2 class="text-2xl font-bold text-[#0F1C30]">🔥 Trending Government Job Openings</h2>
         <a href="/latest-jobs" class="text-sm font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1">
-          View All ${exams.length} Jobs &rarr;
+          View All ${exams.length} Openings &rarr;
         </a>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         ${topExams.map(exam => renderExamCard(exam)).join('')}
+      </div>
+    </section>
+
+    <!-- Social Share Bar Section -->
+    <section class="mb-12 bg-blue-50/70 rounded-2xl border border-blue-100 p-6 text-center max-w-4xl mx-auto">
+      <h2 class="text-lg font-bold text-gray-900 mb-2">📢 Share JobAlert with Fellow Aspirants</h2>
+      <p class="text-xs md:text-sm text-gray-600 mb-4">Help your friends find official government vacancies and exam updates faster.</p>
+      <div class="flex flex-wrap justify-center gap-2.5 text-xs font-semibold">
+        <a href="https://api.whatsapp.com/send?text=${homeShareText}%20${homeShareUrl}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm transition-colors inline-flex items-center gap-1.5">
+          <span>WhatsApp Share</span>
+        </a>
+        <a href="https://t.me/share/url?url=${homeShareUrl}&text=${homeShareText}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-sm transition-colors inline-flex items-center gap-1.5">
+          <span>Telegram</span>
+        </a>
+        <a href="https://twitter.com/intent/tweet?url=${homeShareUrl}&text=${homeShareText}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 bg-gray-900 hover:bg-black text-white rounded-xl shadow-sm transition-colors inline-flex items-center gap-1.5">
+          <span>Share on 𝕏</span>
+        </a>
+        <a href="https://www.facebook.com/sharer/sharer.php?u=${homeShareUrl}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 bg-blue-800 hover:bg-blue-900 text-white rounded-xl shadow-sm transition-colors inline-flex items-center gap-1.5">
+          <span>Facebook</span>
+        </a>
+        <a href="https://www.linkedin.com/sharing/share-offsite/?url=${homeShareUrl}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-xl shadow-sm transition-colors inline-flex items-center gap-1.5">
+          <span>LinkedIn</span>
+        </a>
       </div>
     </section>
 
@@ -351,25 +376,25 @@ function renderHomePage(exams, categories) {
           Securing a government job (Sarkari Naukri) in India is one of the most prestigious career milestones. Every year, millions of candidates prepare for competitive examinations conducted by recruitment bodies like the Union Public Service Commission (<a href="https://upsc.gov.in" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline font-medium">UPSC</a>), Staff Selection Commission (<a href="https://ssc.gov.in" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline font-medium">SSC</a>), Railway Recruitment Boards (<a href="https://indianrailways.gov.in" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline font-medium">RRB</a>), Institute of Banking Personnel Selection (<a href="https://www.ibps.in" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline font-medium">IBPS</a>), State Public Service Commissions (PSCs), and public sector undertakings.
         </p>
         <p class="text-gray-700 leading-relaxed mb-4">
-          <strong>JobAlert</strong> simplifies the entire recruitment journey by providing authentic, timely, and clutter-free alerts directly from official gazettes and recruitment boards. Whether you are searching for 10th pass jobs, 12th pass vacancies, graduate jobs, engineering openings, medical positions, or police constable recruitment, our portal curates all necessary details in one easy-to-read format.
+          JobAlert simplifies the entire recruitment journey by providing authentic, timely, and clutter-free alerts directly from official gazettes and recruitment boards. Whether you are searching for 10th pass jobs, 12th pass vacancies, graduate jobs, engineering openings, medical positions, or police constable recruitment, our portal curates all necessary details in one easy-to-read format.
         </p>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 border-t border-gray-100">
         <div class="bg-gray-50 rounded-xl p-5 border border-gray-200">
-          <h3 class="text-lg font-bold text-gray-900 mb-2">📑 Verified Notification Links</h3>
+          <div class="text-base font-bold text-gray-900 mb-2">📑 Verified Notification Links</div>
           <p class="text-xs text-gray-600 leading-relaxed">
             Every exam listing provides direct access to the official PDF notification, eligibility criteria, vacancy breakdowns by category, and direct online application links.
           </p>
         </div>
         <div class="bg-gray-50 rounded-xl p-5 border border-gray-200">
-          <h3 class="text-lg font-bold text-gray-900 mb-2">🎫 Admit Card &amp; Hall Tickets</h3>
+          <div class="text-base font-bold text-gray-900 mb-2">🎫 Admit Card &amp; Hall Tickets</div>
           <p class="text-xs text-gray-600 leading-relaxed">
             Never miss an exam date. Access direct download links for call letters, exam city slips, and instructions for competitive tests as soon as released.
           </p>
         </div>
         <div class="bg-gray-50 rounded-xl p-5 border border-gray-200">
-          <h3 class="text-lg font-bold text-gray-900 mb-2">📊 Official Answer Keys &amp; Results</h3>
+          <div class="text-base font-bold text-gray-900 mb-2">📊 Official Answer Keys &amp; Results</div>
           <p class="text-xs text-gray-600 leading-relaxed">
             Track provisional and final answer keys, response sheets, cutoff marks, and merit lists to monitor your examination performance accurately.
           </p>
@@ -381,19 +406,19 @@ function renderHomePage(exams, categories) {
         <h2 class="text-2xl font-bold text-gray-900 mb-6">Frequently Asked Questions (FAQ)</h2>
         <div class="space-y-4">
           <div class="border border-gray-200 rounded-xl p-4">
-            <h3 class="font-bold text-gray-900 text-sm md:text-base mb-1">How can I apply for government jobs online?</h3>
+            <div class="font-bold text-gray-900 text-sm md:text-base mb-1">How can I apply for government jobs online?</div>
             <p class="text-xs md:text-sm text-gray-600 leading-relaxed">
               Navigate to the specific exam page on JobAlert, review the eligibility criteria, qualification, and application dates, and click the direct "Apply Online" button to be redirected to the official recruitment authority's registration portal.
             </p>
           </div>
           <div class="border border-gray-200 rounded-xl p-4">
-            <h3 class="font-bold text-gray-900 text-sm md:text-base mb-1">Are all job notifications on JobAlert free to access?</h3>
+            <div class="font-bold text-gray-900 text-sm md:text-base mb-1">Are all job notifications on JobAlert free to access?</div>
             <p class="text-xs md:text-sm text-gray-600 leading-relaxed">
               Yes, 100% of the job updates, notifications, syllabus breakdowns, and download links on JobAlert are completely free of cost for all candidates.
             </p>
           </div>
           <div class="border border-gray-200 rounded-xl p-4">
-            <h3 class="font-bold text-gray-900 text-sm md:text-base mb-1">How do I download my exam Admit Card?</h3>
+            <div class="font-bold text-gray-900 text-sm md:text-base mb-1">How do I download my exam Admit Card?</div>
             <p class="text-xs md:text-sm text-gray-600 leading-relaxed">
               Visit our dedicated <a href="/admit-card" class="text-blue-600 underline font-semibold">Admit Card section</a>, search for your conducting body or exam name, and follow the direct link to enter your registration number and date of birth.
             </p>
@@ -408,6 +433,7 @@ function renderHomePage(exams, categories) {
 function renderExamCard(exam) {
   const vacancies = exam.vacancy_count ? `${exam.vacancy_count.toLocaleString('en-IN')} Posts` : 'Various Posts';
   const lastDate = formatDate(exam.application_end);
+  const cleanTitle = cleanPlainText(exam.title, 32);
 
   return `
     <article class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
@@ -420,11 +446,11 @@ function renderExamCard(exam) {
             ${exam.status === 'active' ? 'Active' : exam.status}
           </span>
         </div>
-        <h3 class="text-lg font-bold text-gray-900 mb-2 leading-snug">
+        <div class="text-lg font-bold text-gray-900 mb-2 leading-snug">
           <a href="/exam/${exam.slug}" class="hover:text-blue-600 transition-colors">
             ${exam.title}
           </a>
-        </h3>
+        </div>
         <p class="text-xs text-gray-500 mb-4 line-clamp-2">
           ${cleanPlainText(exam.description, 130) || `Apply for ${exam.title}. Check qualifications, age limits, and selection process.`}
         </p>
@@ -434,15 +460,15 @@ function renderExamCard(exam) {
         <div class="grid grid-cols-2 gap-2 text-xs text-gray-600 mb-4">
           <div>
             <span class="text-gray-400 block">Vacancies:</span>
-            <strong class="text-gray-900 font-semibold">${vacancies}</strong>
+            <span class="text-gray-900 font-semibold">${vacancies}</span>
           </div>
           <div>
             <span class="text-gray-400 block">Last Date:</span>
-            <strong class="text-gray-900 font-semibold">${lastDate}</strong>
+            <span class="text-gray-900 font-semibold">${lastDate}</span>
           </div>
         </div>
         <a href="/exam/${exam.slug}" class="block w-full text-center py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors shadow-sm">
-          View Notification &amp; Apply
+          View ${cleanTitle} Details
         </a>
       </div>
     </article>
@@ -806,7 +832,7 @@ async function runPrerender() {
   console.log('⚙️ Prerendering Homepage (/)');
   const homeBody = renderHomePage(exams, categories);
   const homeHtml = assembleHtml(baseTemplate, {
-    title: 'JobAlert — Latest Govt Jobs, Exam Notifications & Admit Cards in India',
+    title: 'Govt Jobs & Exam Notifications 2026: Latest Alerts | JobAlert',
     description: 'Free, fast, and verified government job notifications in India. Apply for UPSC, SSC, Banking, Railways, Defence, and State PSC vacancies.',
     canonicalUrl: `${BASE_URL}/`,
     jsonLd: {
