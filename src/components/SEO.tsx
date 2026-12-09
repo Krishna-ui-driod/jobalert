@@ -34,7 +34,7 @@ function formatDescription(desc: string): string {
  * Builds full canonical URL on the primary non-www https://jobalety.me domain
  */
 function buildCanonicalUrl(path?: string): string {
-  if (!path || path === "/") return DOMAIN;
+  if (!path || path === "/") return `${DOMAIN}/`;
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
   return `${DOMAIN}${cleanPath.replace(/\/$/, "")}`;
 }

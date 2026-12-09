@@ -97,6 +97,26 @@ export function computeUnifiedJobStatus(exam: {
 }
 
 /**
+ * Returns true if an exam is archived/closed or its application end date has passed.
+ */
+export function isExamExpired(exam: {
+  status?: string | null
+  application_end?: string | null
+}): boolean {
+  if (exam.status === 'closed') return true
+  if (exam.application_end && exam.application_end.trim()) {
+    const end = parseDateSafe(exam.application_end)
+    if (end) {
+      end.setHours(23, 59, 59, 999)
+      if (Date.now() > end.getTime()) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+/**
  * Always formats dates as "DD Mon YYYY" (e.g. "21 Aug 2026").
  * Returns "—" if input is empty or invalid.
  */

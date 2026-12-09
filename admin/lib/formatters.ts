@@ -92,6 +92,26 @@ export function computeUnifiedJobStatus(exam: {
   return 'active'
 }
 
+/**
+ * Returns true when an exam's application end date has passed (or it is explicitly closed).
+ */
+export function isExamExpired(exam: {
+  application_end?: string | null
+  status?: string | null
+}): boolean {
+  if (exam.status === 'closed') return true
+  if (exam.application_end && exam.application_end.trim()) {
+    const end = parseDateSafe(exam.application_end)
+    if (end) {
+      end.setHours(23, 59, 59, 999)
+      if (Date.now() > end.getTime()) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
 export function formatIndianDate(d?: string | number | Date | null): string {
   const date = parseDateSafe(d)
   if (!date) return "—"

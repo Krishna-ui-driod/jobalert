@@ -9,8 +9,8 @@ import ExamForm from './ExamForm'
 import NotificationForm from '../notifications/NotificationForm'
 import SocialShareModal from '../SocialShareModal'
 import { computeExamStatus } from '@/lib/utils'
-import { formatIndianDate, formatIndianNumber } from '@/lib/formatters'
-import { Search, Pencil, Trash2, RefreshCw, FileText, Bell, Download, Share2, ExternalLink, Tag as TagIcon, Plus, Check } from 'lucide-react'
+import { formatIndianDate, formatIndianNumber, isExamExpired } from '@/lib/formatters'
+import { Search, Pencil, Trash2, RefreshCw, FileText, Bell, Download, Share2, ExternalLink, Tag as TagIcon, Plus, Check, AlertTriangle, Archive, RotateCcw } from 'lucide-react'
 
 export interface TagItem {
   id?: string
@@ -31,9 +31,16 @@ export interface UnifiedListing {
   pdf_url?: string
   official_link?: string
   created_at: string
+  isExpired: boolean
   tags?: TagItem[]
   originalExam?: Exam
   originalNotif?: Notification
+}
+
+export interface ExamsTableProps {
+  section?: 'normal' | 'deletion'
+  onSectionChange?: (section: 'normal' | 'deletion') => void
+  onDataChange?: () => void
 }
 
 const STATUS_TAG_PRESETS: { name: string; slug: string; color: string }[] = [
@@ -58,12 +65,23 @@ const TYPE_OPTIONS = [
   { value: 'new_job', label: 'New Jobs' },
 ]
 
-export default function ExamsTable() {
+export default function ExamsTable({ section, onSectionChange, onDataChange }: ExamsTableProps) {
   const supabase = createClient()
   const [listings, setListings] = useState<UnifiedListing[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
+  const [internalSection, setInternalSection] = useState<'normal' | 'deletion'>('normal')
+  const activeSection = section ?? internalSection
+  const setActiveSection = (next: 'normal' | 'deletion') => {
+    setInternalSection(next)
+    setSelectedIds([])
+    onSectionChange?.(next)
+  }
+
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
+  const [bulkDeleteLoading, setBulkDeleteLoading] = useState(false)
 
   const [modalOpen, setModalOpen] = useState(false)
   const [editExam, setEditExam] = useState<Exam | null>(null)
@@ -73,6 +91,8 @@ export default function ExamsTable() {
 
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; source: 'exam' | 'notification'; title: string } | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
+  const [archiveTarget, setArchiveTarget] = useState<{ id: string; title: string } | null>(null)
+  const [archiveLoading, setArchiveLoading] = useState(false)
   const [shareTarget, setShareTarget] = useState<UnifiedListing | null>(null)
 
   // Quick Tag State
@@ -92,41 +112,9 @@ export default function ExamsTable() {
         supabase.from('notifications').select('*, exams(title)').order('published_at', { ascending: false }),
       ])
 
-      // Auto deletion check for expired posts (+10 days post application_end)
-      const now = new Date().getTime()
-      const expiredExams = (examsRes.data ?? []).filter(e => {
-        if (e.auto_delete_at) {
-          const expTime = new Date(e.auto_delete_at).getTime()
-          if (!isNaN(expTime) && expTime <= now) {
-            return true
-          }
-        }
-        return false
-      })
-
-      const activeExams = (examsRes.data ?? []).filter(e => !expiredExams.some(ex => ex.id === e.id))
-
-      if (expiredExams.length > 0) {
-        const expiredIds = expiredExams.map(e => e.id)
-        try {
-          await supabase.from('deletion_logs').insert(
-            expiredExams.map(e => ({
-              exam_title: e.title,
-              application_end: e.application_end || null,
-              auto_delete_at: e.auto_delete_at || null,
-              reason: `Auto-deleted 10 days post application deadline (${e.application_end || 'N/A'})`
-            }))
-          )
-        } catch (err) {
-          console.warn('Deletion log insert notice:', err)
-        }
-
-        await supabase.from('exams').delete().in('id', expiredIds)
-        console.log(`Auto-deleted ${expiredExams.length} expired post(s)`)
-      }
-
-      const examItems: UnifiedListing[] = activeExams.map(e => {
+      const examItems: UnifiedListing[] = (examsRes.data ?? []).map(e => {
         const computedStatus = computeExamStatus(e.application_start, e.application_end, e.status)
+        const expired = isExamExpired(e)
         const tags: TagItem[] = (e.exam_job_tags ?? [])
           .map((r: any) => r.job_tags)
           .filter(Boolean)
@@ -139,13 +127,12 @@ export default function ExamsTable() {
           title: e.title,
           subtitle: e.categories?.name || 'Recruitment Exam',
           dateDisplay: e.application_end
-            ? `End: ${e.application_end}${e.auto_delete_at ? ` · Auto-Delete: ${e.auto_delete_at}` : ''}`
-            : e.auto_delete_at
-              ? `Auto-Delete: ${e.auto_delete_at}`
-              : 'Date: Pending',
-          status: computedStatus,
+            ? `End: ${e.application_end}`
+            : 'Date: Pending',
+          status: expired && computedStatus !== 'result_declared' ? 'closed' : computedStatus,
           official_link: e.official_link,
           created_at: e.created_at,
+          isExpired: expired,
           tags,
           originalExam: { ...e, status: computedStatus },
         }
@@ -170,6 +157,7 @@ export default function ExamsTable() {
           pdf_url: n.pdf_url,
           official_link: n.action_link || n.link_url,
           created_at: n.published_at,
+          isExpired: false,
           tags: [],
           originalNotif: n,
         }
@@ -191,7 +179,12 @@ export default function ExamsTable() {
     fetchData()
   }, [fetchData])
 
+  const normalCount = listings.filter(item => !item.isExpired).length
+  const deletionCount = listings.filter(item => item.isExpired).length
+
   const filtered = listings.filter(item => {
+    const matchesSection = activeSection === 'deletion' ? item.isExpired : !item.isExpired
+
     const matchesSearch =
       item.title.toLowerCase().includes(search.toLowerCase()) ||
       (item.subtitle ?? '').toLowerCase().includes(search.toLowerCase()) ||
@@ -212,8 +205,24 @@ export default function ExamsTable() {
       matchesType = item.contentType === 'new_job' || (item.tags ?? []).some(t => t.slug === 'new-job' || t.name.toLowerCase() === 'new job')
     }
 
-    return matchesSearch && matchesType
+    return matchesSection && matchesSearch && matchesType
   })
+
+  const toggleSelectId = (id: string) => {
+    setSelectedIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]))
+  }
+
+  const allFilteredSelected =
+    filtered.length > 0 && filtered.every(item => selectedIds.includes(item.id))
+
+  const toggleSelectAllFiltered = () => {
+    if (allFilteredSelected) {
+      const filteredSet = new Set(filtered.map(i => i.id))
+      setSelectedIds(prev => prev.filter(id => !filteredSet.has(id)))
+    } else {
+      setSelectedIds(Array.from(new Set([...selectedIds, ...filtered.map(i => i.id)])))
+    }
+  }
 
   // Quick Tag Handlers
   const handleOpenQuickTag = (item: UnifiedListing) => {
@@ -301,6 +310,34 @@ export default function ExamsTable() {
     }
   }
 
+  const handleArchiveExam = async () => {
+    if (!archiveTarget) return
+    setArchiveLoading(true)
+    try {
+      const { error } = await supabase.from('exams').update({ status: 'closed' }).eq('id', archiveTarget.id)
+      if (error) throw error
+      setArchiveTarget(null)
+      await fetchData()
+      onDataChange?.()
+    } catch (err: any) {
+      alert(`Archive failed: ${err.message}`)
+    } finally {
+      setArchiveLoading(false)
+    }
+  }
+
+  const handleRestoreExam = async (exam: Exam) => {
+    try {
+      const nextStatus = computeExamStatus(exam.application_start, exam.application_end, 'active')
+      const { error } = await supabase.from('exams').update({ status: nextStatus }).eq('id', exam.id)
+      if (error) throw error
+      await fetchData()
+      onDataChange?.()
+    } catch (err: any) {
+      alert(`Restore failed: ${err.message}`)
+    }
+  }
+
   const handleDelete = async () => {
     if (!deleteTarget) return
     setDeleteLoading(true)
@@ -310,8 +347,10 @@ export default function ExamsTable() {
       } else {
         await supabase.from('notifications').delete().eq('id', deleteTarget.id)
       }
+      setSelectedIds(prev => prev.filter(id => id !== deleteTarget.id))
       setDeleteTarget(null)
-      fetchData()
+      await fetchData()
+      onDataChange?.()
     } catch (err: any) {
       alert(`Delete failed: ${err.message}`)
     } finally {
@@ -319,8 +358,43 @@ export default function ExamsTable() {
     }
   }
 
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return
+    setBulkDeleteLoading(true)
+    try {
+      const selectedItems = listings.filter(l => selectedIds.includes(l.id))
+      const examIds = selectedItems.filter(l => l.source === 'exam').map(l => l.id)
+      const notifIds = selectedItems.filter(l => l.source === 'notification').map(l => l.id)
+
+      if (examIds.length > 0) {
+        const { error } = await supabase.from('exams').delete().in('id', examIds)
+        if (error) throw error
+      }
+      if (notifIds.length > 0) {
+        const { error } = await supabase.from('notifications').delete().in('id', notifIds)
+        if (error) throw error
+      }
+
+      setSelectedIds([])
+      setBulkDeleteOpen(false)
+      await fetchData()
+      onDataChange?.()
+    } catch (err: any) {
+      alert(`Bulk delete failed: ${err.message}`)
+    } finally {
+      setBulkDeleteLoading(false)
+    }
+  }
+
   const renderBadge = (item: UnifiedListing) => {
     if (item.source === 'exam') {
+      if (item.isExpired) {
+        return (
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border bg-red-100 text-red-700 border-red-200">
+            Expired
+          </span>
+        )
+      }
       return <Badge status={item.status as any} />
     }
     const colors: Record<string, string> = {
@@ -338,16 +412,80 @@ export default function ExamsTable() {
   }
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+    <div className="p-2 sm:p-4">
+      {/* Header & Section Switcher */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
         <div>
-          <h1 className="text-[#0F1C30] font-bold text-xl sm:text-2xl">Content Listings</h1>
+          <h1 className="text-[#0F1C30] font-bold text-xl sm:text-2xl">
+            {activeSection === 'deletion' ? 'Archived / Expired Posts' : 'Normal Posts'}
+          </h1>
           <p className="text-[#5B6880] text-xs sm:text-sm mt-1">
-            Manage all recruitment exams and status tags in one unified place ({filtered.length} item{filtered.length !== 1 ? 's' : ''})
+            {activeSection === 'deletion'
+              ? `Archived or deadline-passed posts (${filtered.length} item${filtered.length !== 1 ? 's' : ''}). Kept live at their URL with an "Expired" badge and excluded from sitemap.`
+              : `Active, upcoming, and ongoing listings (${filtered.length} item${filtered.length !== 1 ? 's' : ''}).`}
           </p>
         </div>
+
+        {/* Two Separate Sections: Normal vs Archived / Expired */}
+        <div className="inline-flex bg-[#F4F5F7] p-1 rounded-xl border border-gray-200 self-start">
+          <button
+            type="button"
+            onClick={() => setActiveSection('normal')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              activeSection === 'normal'
+                ? 'bg-[#1A3C6E] text-white shadow-sm'
+                : 'text-[#5B6880] hover:text-[#0F1C30]'
+            }`}
+          >
+            <FileText size={15} />
+            <span>Normal</span>
+            <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+              activeSection === 'normal' ? 'bg-white/20 text-white' : 'bg-gray-200 text-[#0F1C30]'
+            }`}>
+              {normalCount}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSection('deletion')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              activeSection === 'deletion'
+                ? 'bg-amber-600 text-white shadow-sm'
+                : 'text-[#5B6880] hover:text-amber-700'
+            }`}
+          >
+            <Archive size={15} />
+            <span>Archived / Expired</span>
+            <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+              activeSection === 'deletion' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'
+            }`}>
+              {deletionCount}
+            </span>
+          </button>
+        </div>
       </div>
+
+      {/* Archived / Expired Info Banner */}
+      {activeSection === 'deletion' && (
+        <div className="mb-5 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-2.5 text-xs text-amber-950">
+            <AlertTriangle size={16} className="text-amber-600 flex-shrink-0 mt-0.5 sm:mt-0" />
+            <span>
+              <strong>Archive Mode (No Auto-Delete):</strong> Expired &amp; archived posts stay live on their URL with an <strong>Expired</strong> badge, and are removed from <code className="bg-amber-100 px-1 rounded">sitemap.xml</code>.
+            </span>
+          </div>
+          {selectedIds.length > 0 && (
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => setBulkDeleteOpen(true)}
+              className="gap-1.5 flex-shrink-0"
+            >
+              <Trash2 size={14} /> Permanently Delete ({selectedIds.length})
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Filters */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-3.5 sm:p-4 mb-5 flex flex-col sm:flex-row flex-wrap gap-3">
@@ -394,6 +532,17 @@ export default function ExamsTable() {
             <table className="w-full min-w-[700px]">
               <thead>
                 <tr className="bg-[#EEF2F8] border-b border-gray-100">
+                  {activeSection === 'deletion' && (
+                    <th className="w-10 px-4 py-3.5 text-center">
+                      <input
+                        type="checkbox"
+                        checked={allFilteredSelected}
+                        onChange={toggleSelectAllFiltered}
+                        aria-label="Select all expired posts"
+                        className="accent-red-600 w-4 h-4 cursor-pointer"
+                      />
+                    </th>
+                  )}
                   <th className="text-left text-xs font-bold text-[#1A3C6E] uppercase tracking-wider px-5 py-3.5">
                     Listing Title &amp; Tags
                   </th>
@@ -412,6 +561,17 @@ export default function ExamsTable() {
               <tbody className="divide-y divide-gray-50">
                 {filtered.map((item, i) => (
                   <tr key={`${item.source}-${item.id}`} className={`group hover:bg-[#FFF7F0] transition-colors ${i % 2 ? 'bg-[#FAFBFD]' : ''}`}>
+                    {activeSection === 'deletion' && (
+                      <td className="px-4 py-4 text-center">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(item.id)}
+                          onChange={() => toggleSelectId(item.id)}
+                          aria-label={`Select ${item.title}`}
+                          className="accent-red-600 w-4 h-4 cursor-pointer"
+                        />
+                      </td>
+                    )}
                     <td className="px-5 py-4">
                       <div className="flex items-start gap-2.5">
                         <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 ${
@@ -516,13 +676,40 @@ export default function ExamsTable() {
                         >
                           <Pencil size={15} />
                         </button>
-                        <button
-                          onClick={() => setDeleteTarget({ id: item.id, source: item.source, title: item.title })}
-                          className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                          title="Delete Listing"
-                        >
-                          <Trash2 size={15} />
-                        </button>
+                        {activeSection === 'normal' && item.source === 'exam' ? (
+                          <button
+                            onClick={() => setArchiveTarget({ id: item.id, title: item.title })}
+                            className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                            title="Archive Exam (keeps URL live with Expired badge)"
+                          >
+                            <Archive size={15} />
+                          </button>
+                        ) : activeSection === 'deletion' && item.source === 'exam' && item.originalExam ? (
+                          <>
+                            <button
+                              onClick={() => handleRestoreExam(item.originalExam!)}
+                              className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
+                              title="Restore to Normal"
+                            >
+                              <RotateCcw size={15} />
+                            </button>
+                            <button
+                              onClick={() => setDeleteTarget({ id: item.id, source: item.source, title: item.title })}
+                              className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                              title="Permanently Delete (returns 404/410)"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            onClick={() => setDeleteTarget({ id: item.id, source: item.source, title: item.title })}
+                            className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                            title="Delete Listing"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -676,7 +863,7 @@ export default function ExamsTable() {
         <ExamForm
           exam={editExam}
           categories={[]}
-          onSuccess={() => { setModalOpen(false); setEditExam(null); fetchData() }}
+          onSuccess={() => { setModalOpen(false); setEditExam(null); fetchData(); onDataChange?.() }}
           onCancel={() => { setModalOpen(false); setEditExam(null) }}
         />
       </Modal>
@@ -695,6 +882,22 @@ export default function ExamsTable() {
         />
       </Modal>
 
+      {/* Archive Confirmation Modal */}
+      <Modal open={!!archiveTarget} onClose={() => setArchiveTarget(null)} title="Archive Exam Post">
+        <p className="text-[#5B6880] text-sm mb-2 font-medium">
+          Archive <span className="font-bold text-[#0F1C30]">{archiveTarget?.title}</span> instead of deleting?
+        </p>
+        <p className="text-xs text-amber-700 mb-6">
+          The page will stay live at its URL with an <strong>Expired</strong> badge on top, and will be removed from the sitemap.
+        </p>
+        <div className="flex justify-end gap-3">
+          <Button variant="secondary" onClick={() => setArchiveTarget(null)}>Cancel</Button>
+          <Button variant="primary" onClick={handleArchiveExam} disabled={archiveLoading}>
+            {archiveLoading ? 'Archiving…' : 'Archive Post'}
+          </Button>
+        </div>
+      </Modal>
+
       {/* Delete Confirmation Modal */}
       <Modal open={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="Delete Listing">
         <p className="text-[#5B6880] text-sm mb-2 font-medium">
@@ -707,6 +910,22 @@ export default function ExamsTable() {
           <Button variant="secondary" onClick={() => setDeleteTarget(null)}>Cancel</Button>
           <Button variant="danger" onClick={handleDelete} disabled={deleteLoading}>
             {deleteLoading ? 'Deleting…' : 'Delete'}
+          </Button>
+        </div>
+      </Modal>
+
+      {/* Bulk Delete Confirmation Modal */}
+      <Modal open={bulkDeleteOpen} onClose={() => setBulkDeleteOpen(false)} title="Delete Selected Expired Posts">
+        <p className="text-[#5B6880] text-sm mb-2 font-medium">
+          Are you sure you want to permanently delete <span className="font-bold text-[#0F1C30]">{selectedIds.length}</span> selected expired post{selectedIds.length !== 1 ? 's' : ''}?
+        </p>
+        <p className="text-xs text-red-500 mb-6">
+          This action cannot be undone and will remove these posts from the public website as well.
+        </p>
+        <div className="flex justify-end gap-3">
+          <Button variant="secondary" onClick={() => setBulkDeleteOpen(false)}>Cancel</Button>
+          <Button variant="danger" onClick={handleBulkDelete} disabled={bulkDeleteLoading}>
+            {bulkDeleteLoading ? 'Deleting…' : `Delete ${selectedIds.length} Post${selectedIds.length !== 1 ? 's' : ''}`}
           </Button>
         </div>
       </Modal>

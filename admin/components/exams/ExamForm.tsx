@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/client'
 import { Exam, Category, State, ExamStatus } from '@/lib/types'
 import Button from '@/components/ui/Button'
 import { Plus, Trash2, Link, AlertTriangle, X } from 'lucide-react'
-import { detectMalformedTable, calculateAutoDeleteDate, computeExamStatus, ensureValidMarkdownTable } from '@/lib/utils'
+import { detectMalformedTable, computeExamStatus, ensureValidMarkdownTable } from '@/lib/utils'
 import { formatToIsoDate } from '@/lib/formatters'
 import PdfAiExtractor, { ExtractedPdfData } from '@/components/exams/PdfAiExtractor'
 
@@ -69,7 +69,6 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
     description: exam?.description ?? '',
     application_start: exam?.application_start ?? '',
     application_end: exam?.application_end ?? '',
-    auto_delete_at: exam?.auto_delete_at ?? '',
     status: exam?.status ?? 'upcoming' as ExamStatus,
     is_all_india: exam?.is_all_india ?? false,
   })
@@ -93,10 +92,6 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
     setForm(f => {
       const updated = { ...f, [field]: value }
       if (field === 'application_end' && typeof value === 'string') {
-        const computedDeleteDate = calculateAutoDeleteDate(value, 10)
-        if (computedDeleteDate) {
-          updated.auto_delete_at = computedDeleteDate
-        }
         updated.status = computeExamStatus(updated.application_start, value, updated.status)
       }
       if (field === 'application_start' && typeof value === 'string') {
@@ -188,7 +183,6 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
     const appEndVal = formatToIsoDate(extracted.application_end) || form.application_end
     const isAllIndia = extracted.is_all_india ?? form.is_all_india
 
-    const autoDeleteVal = calculateAutoDeleteDate(appEndVal, 10) || form.auto_delete_at
     const autoStatus = computeExamStatus(appStartVal, appEndVal, null)
 
     setForm(prev => ({
@@ -197,7 +191,6 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
       slug: exam ? prev.slug : slugify(titleVal),
       application_start: appStartVal,
       application_end: appEndVal,
-      auto_delete_at: autoDeleteVal,
       status: autoStatus,
       description: formattedDescription.trim() || prev.description,
       is_all_india: isAllIndia,
@@ -254,7 +247,6 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
 
     const appStartIso = formatToIsoDate(form.application_start)
     const appEndIso = notAnnouncedAppEnd ? null : formatToIsoDate(form.application_end)
-    const autoDeleteIso = formatToIsoDate(form.auto_delete_at) || (appEndIso ? calculateAutoDeleteDate(appEndIso, 10) : null)
     const examDateIso = formatToIsoDate(exam?.exam_date)
 
     const payload = {
@@ -270,7 +262,7 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
       exam_date: examDateIso,
       application_start: appStartIso,
       application_end: appEndIso,
-      auto_delete_at: autoDeleteIso,
+      auto_delete_at: null,
     }
 
     try {
@@ -418,18 +410,6 @@ export default function ExamForm({ exam, categories: initialCategories = [], onS
             />
             <span>Not yet announced</span>
           </label>
-        </Field>
-
-        {/* Auto Delete Date */}
-        <Field label="Auto Delete Date (10 Days Post Deadline)">
-          <input
-            type="text"
-            className={inputCls}
-            value={form.auto_delete_at}
-            onChange={e => set('auto_delete_at', e.target.value)}
-            placeholder="e.g. 2026-09-04 or 04 Sep 2026"
-          />
-          <p className="text-[11px] text-[#5B6880] mt-1">Auto-calculated: 10 days after last date. Post is automatically deleted on this date.</p>
         </Field>
 
         <Field label="PDF / Official Document / Image Notice">

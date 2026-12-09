@@ -2,8 +2,8 @@
 export const dynamic = 'force-dynamic'
 import { useEffect, useState, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { FileText, Bell, TrendingUp, Clock, CheckCircle, RefreshCw, Trash2 } from 'lucide-react'
-import { formatIndianDate, formatIndianNumber } from '@/lib/formatters'
+import { FileText, Bell, TrendingUp, Clock, CheckCircle, RefreshCw, Archive } from 'lucide-react'
+import { formatIndianDate, formatIndianNumber, isExamExpired } from '@/lib/formatters'
 import ExamsTable from '@/components/exams/ExamsTable'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -14,6 +14,7 @@ interface Stats {
   weekNotifs: number
   closingSoon: number
   resultDeclared: number
+  expiredDeletion: number
 }
 
 // ── Skeleton ──────────────────────────────────────────────────────────────────
@@ -38,7 +39,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date())
-  const [deletionLogs, setDeletionLogs] = useState<any[]>([])
+  const [activeSection, setActiveSection] = useState<'normal' | 'deletion'>('normal')
 
   const fetchStats = useCallback(async (showRefreshing = false) => {
     if (showRefreshing) setRefreshing(true)
@@ -49,18 +50,12 @@ export default function DashboardPage() {
     const today = new Date().toISOString().split('T')[0]
 
     const [
-      activeExamsRes, totalExamsRes, weekNotifsRes,
+      allExamsMetaRes, weekNotifsRes,
       closingSoonRes, resultDeclaredRes,
-      deletionLogsRes,
     ] = await Promise.all([
-      // Active Exams: count 'active' AND 'upcoming'
+      // Fetch lightweight exam fields to compute active vs expired/deletion accurately
       supabase.from('exams')
-        .select('id', { count: 'exact', head: true })
-        .in('status', ['active', 'upcoming']),
-
-      // Total exams
-      supabase.from('exams')
-        .select('id', { count: 'exact', head: true }),
+        .select('id, status, application_end'),
 
       // Notifications posted in last 7 days
       supabase.from('notifications')
@@ -78,23 +73,23 @@ export default function DashboardPage() {
       supabase.from('exams')
         .select('id', { count: 'exact', head: true })
         .eq('status', 'result_declared'),
-
-      // Auto-deleted post logs
-      supabase.from('deletion_logs')
-        .select('*')
-        .order('deleted_at', { ascending: false })
-        .limit(5),
     ])
 
+    const examRows = allExamsMetaRes.data ?? []
+    const expiredDeletion = examRows.filter(e => isExamExpired(e)).length
+    const activeExams = examRows.filter(
+      e => !isExamExpired(e) && (e.status === 'active' || e.status === 'upcoming')
+    ).length
+
     setStats({
-      activeExams:    activeExamsRes.count  ?? 0,
-      totalExams:     totalExamsRes.count   ?? 0,
-      weekNotifs:     weekNotifsRes.count   ?? 0,
-      closingSoon:    closingSoonRes.count  ?? 0,
+      activeExams,
+      totalExams: examRows.length,
+      weekNotifs: weekNotifsRes.count ?? 0,
+      closingSoon: closingSoonRes.count ?? 0,
       resultDeclared: resultDeclaredRes.count ?? 0,
+      expiredDeletion,
     })
 
-    setDeletionLogs(deletionLogsRes?.data ?? [])
     setLastRefreshed(new Date())
     setLoading(false)
     setRefreshing(false)
@@ -111,11 +106,12 @@ export default function DashboardPage() {
 
   const cards = stats
     ? [
-      { label: 'Live Open Exams',             value: stats.activeExams,    icon: FileText,   color: 'text-emerald-600', light: 'bg-emerald-50' },
-      { label: 'Notifications (7d)',           value: stats.weekNotifs,     icon: Bell,       color: 'text-orange-600',  light: 'bg-orange-50' },
-      { label: 'Closing Soon (7d)',            value: stats.closingSoon,    icon: Clock,      color: 'text-red-600',     light: 'bg-red-50' },
-      { label: 'Total Exam Posts',             value: stats.totalExams,     icon: TrendingUp, color: 'text-[#1A3C6E]',   light: 'bg-[#EEF2F8]' },
-      { label: 'Results Declared',             value: stats.resultDeclared, icon: CheckCircle,color: 'text-purple-600',  light: 'bg-purple-50' },
+      { label: 'Live Open Exams', value: stats.activeExams, icon: FileText, color: 'text-emerald-600', light: 'bg-emerald-50', section: 'normal' as const },
+      { label: 'Notifications (7d)', value: stats.weekNotifs, icon: Bell, color: 'text-orange-600', light: 'bg-orange-50', section: 'normal' as const },
+      { label: 'Closing Soon (7d)', value: stats.closingSoon, icon: Clock, color: 'text-amber-600', light: 'bg-amber-50', section: 'normal' as const },
+      { label: 'Total Exam Posts', value: stats.totalExams, icon: TrendingUp, color: 'text-[#1A3C6E]', light: 'bg-[#EEF2F8]', section: 'normal' as const },
+      { label: 'Results Declared', value: stats.resultDeclared, icon: CheckCircle, color: 'text-purple-600', light: 'bg-purple-50', section: 'normal' as const },
+      { label: 'Archived / Expired', value: stats.expiredDeletion, icon: Archive, color: 'text-amber-700', light: 'bg-amber-50', section: 'deletion' as const },
     ]
     : []
 
@@ -143,8 +139,16 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         {loading
           ? [1, 2, 3, 4, 5, 6].map(i => <StatSkeleton key={i} />)
-          : cards.map(({ label, value, icon: Icon, color, light }) => (
-            <div key={label} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 flex items-center gap-3.5">
+          : cards.map(({ label, value, icon: Icon, color, light, section }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => setActiveSection(section)}
+              className={`bg-white rounded-xl border shadow-sm p-4 flex items-center gap-3.5 text-left transition-all cursor-pointer hover:shadow-md ${section === 'deletion' && activeSection === 'deletion'
+                  ? 'border-amber-300 ring-2 ring-amber-100'
+                  : 'border-gray-100 hover:border-gray-200'
+                }`}
+            >
               <div className={`w-11 h-11 rounded-xl ${light} flex items-center justify-center flex-shrink-0`}>
                 <Icon size={20} className={color} />
               </div>
@@ -152,44 +156,18 @@ export default function DashboardPage() {
                 <p className="text-[#5B6880] text-[11px] font-semibold truncate">{label}</p>
                 <p className="text-[#0F1C30] font-bold text-xl mt-0.5">{formatIndianNumber(value)}</p>
               </div>
-            </div>
+            </button>
           ))
         }
       </div>
 
-      {/* Auto-deleted job posts notification banner */}
-      {deletionLogs.length > 0 && (
-        <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 rounded-2xl p-4 sm:p-5 shadow-xs">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <Trash2 size={16} className="text-amber-700" />
-              <h3 className="font-bold text-sm text-amber-950">Auto-Deleted Job Posts (+10 Days Post Deadline)</h3>
-            </div>
-            <span className="text-[11px] font-bold bg-amber-200/60 text-amber-900 px-2.5 py-0.5 rounded-full">
-              {deletionLogs.length} recent
-            </span>
-          </div>
-          <div className="space-y-2">
-            {deletionLogs.map((log) => (
-              <div key={log.id} className="bg-white/90 border border-amber-100 rounded-xl p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-xs">
-                <div>
-                  <p className="font-bold text-[#0F1C30]">{log.exam_title}</p>
-                  <p className="text-[#5B6880] text-[11px] mt-0.5">
-                    ℹ️ Post was automatically deleted 10 days after last date ({log.application_end || 'N/A'})
-                  </p>
-                </div>
-                <span className="text-[10px] font-medium text-amber-700 whitespace-nowrap bg-amber-50 px-2 py-1 rounded-md border border-amber-200/50">
-                  Deleted {formatIndianDate(log.deleted_at)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Full Interactive Listings Table */}
+      {/* Unified Listings with Normal & Deletion Sections */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 sm:p-6">
-        <ExamsTable />
+        <ExamsTable
+          section={activeSection}
+          onSectionChange={setActiveSection}
+          onDataChange={() => fetchStats(true)}
+        />
       </div>
     </div>
   )

@@ -49,7 +49,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
-import { formatIndianDate, formatIndianNumber, formatIndianCurrency, formatRelativeTime, parseDateSafe, computeUnifiedJobStatus } from "../lib/formatters";
+import { formatIndianDate, formatIndianNumber, formatIndianCurrency, formatRelativeTime, parseDateSafe, computeUnifiedJobStatus, isExamExpired } from "../lib/formatters";
 import { AboutPage, ContactPage, PrivacyPolicyPage, TermsOfUsePage, SitemapPage, DisclaimerPage } from "../pages/StaticPages";
 import SEO from "../components/SEO";
 
@@ -225,6 +225,9 @@ const STATE_ALIASES: Record<string, string[]> = {
 const fmtDate = formatIndianDate;
 
 function calcJobStatus(exam: ExamRow): JobStatus {
+  if (isExamExpired(exam) && exam.status !== "result_declared") {
+    return "closed";
+  }
   const status = computeUnifiedJobStatus(exam);
   if (status === "active" && exam.application_end) {
     const end = parseDateSafe(exam.application_end);
@@ -294,12 +297,6 @@ function filterExams(
   selectedTag?: string
 ) {
   return exams.filter((e) => {
-    if (e.auto_delete_at) {
-      const expTime = new Date(e.auto_delete_at).getTime();
-      if (!isNaN(expTime) && expTime <= Date.now()) {
-        return false;
-      }
-    }
     const q = searchQuery.toLowerCase().trim();
     const searchMatch = !q || matchExamQuery(e, q);
 
@@ -481,8 +478,8 @@ function StatusTag({ status }: { status: JobStatus }) {
       className: "bg-[#FEE9E9] text-[#E03E3E] border border-[#E03E3E]/20",
     },
     closed: {
-      label: "Closed",
-      className: "bg-[#EAECF0] text-[#6B7280] border border-[#D1D5DB]",
+      label: "Expired",
+      className: "bg-red-100 text-red-700 border border-red-200",
     },
   };
   const item = map[status] ?? map.active;
@@ -1439,6 +1436,7 @@ function HomeJobListings({
         ) : (
           visible.map((exam) => {
             const jobStatus = calcJobStatus(exam);
+  const expired = isExamExpired(exam);
             return (
               <div
                 key={exam.id}
@@ -1591,6 +1589,7 @@ function LatestJobsPage({
         ) : (
           visible.map((exam) => {
             const jobStatus = calcJobStatus(exam);
+  const expired = isExamExpired(exam);
             return (
               <div
                 key={exam.id}
@@ -1707,11 +1706,6 @@ function TagFilteredExamsPage({
 
   // Filter exams that have any of the target status tags
   const statusTaggedExams = exams.filter((e) => {
-    if (e.auto_delete_at) {
-      const expTime = new Date(e.auto_delete_at).getTime();
-      if (!isNaN(expTime) && expTime <= Date.now()) return false;
-    }
-
     const hasMatchingTag = e.exam_job_tags?.some((ejt) => {
       if (!ejt.job_tags) return false;
       const slug = (ejt.job_tags.slug || "").toLowerCase();
@@ -1907,6 +1901,7 @@ function TagFilteredExamsPage({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {visible.map((exam) => {
             const jobStatus = calcJobStatus(exam);
+  const expired = isExamExpired(exam);
             return (
               <div
                 key={exam.id}
@@ -2126,6 +2121,7 @@ function CategoryPage({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {filteredExams.map((exam) => {
               const jobStatus = calcJobStatus(exam);
+  const expired = isExamExpired(exam);
               return (
                 <div
                   key={exam.id}
@@ -2453,7 +2449,7 @@ function ExamDetailPage() {
   if (error || !exam) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-16 text-center">
-        <SEO title="Exam Details | JobAlert" description="Government examination notification and vacancy details on JobAlert." canonicalPath={slug ? `/exam/${slug}` : "/latest-jobs"} />
+        <SEO title="Exam Not Found | JobAlert" description="The requested exam page was removed or does not exist." canonicalPath={slug ? `/exam/${slug}` : "/latest-jobs"} noindex={true} />
         <AlertCircle size={40} className="mx-auto text-red-500 mb-3" />
         <h2 className="text-xl font-bold text-[#0F1C30]">Exam Not Found</h2>
         <p className="text-[#5B6880] text-sm mt-1">{error || "The exam entry you are looking for does not exist in the database."}</p>
@@ -2468,6 +2464,7 @@ function ExamDetailPage() {
   }
 
   const jobStatus = calcJobStatus(exam);
+  const expired = isExamExpired(exam);
 
   // ── Info boxes active state ──
   const hasVacancy = Boolean(exam.vacancy_count && Number(exam.vacancy_count) > 0);
@@ -2533,15 +2530,34 @@ function ExamDetailPage() {
         <ArrowLeft size={16} /> Back to Listings
       </button>
 
+      {/* Expired Notice Banner (when archived or deadline passed) */}
+      {expired && (
+        <div className="mb-4 bg-red-50 border border-red-200 text-red-900 rounded-xl px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-2.5 text-xs sm:text-sm font-medium">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-600 text-white uppercase tracking-wide flex-shrink-0">
+              Expired
+            </span>
+            <span>
+              The application deadline for this notification has passed{exam.application_end ? ` (${fmtDate(exam.application_end)})` : ""}. Kept archived for reference.
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Main Header Card */}
       <div className="bg-white rounded-2xl border border-[#1A3C6E]/12 shadow-md p-6 md:p-8 mb-6">
         <div className="flex flex-wrap items-center gap-3 mb-3">
+          {expired && (
+            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200 uppercase tracking-wide">
+              Expired
+            </span>
+          )}
           {exam.categories && (
             <span className="bg-blue-100 text-[#1A3C6E] text-xs font-bold px-3 py-1 rounded-full">
               {exam.categories.name}
             </span>
           )}
-          <StatusTag status={jobStatus} />
+          {!expired && <StatusTag status={jobStatus} />}
 
         </div>
 
@@ -3678,6 +3694,29 @@ function AppContent() {
           <Route path="/terms" element={<TermsOfUsePage />} />
           <Route path="/disclaimer" element={<DisclaimerPage />} />
           <Route path="/sitemap" element={<SitemapPage />} />
+          <Route
+            path="*"
+            element={
+              <div className="max-w-3xl mx-auto px-4 py-20 text-center">
+                <SEO
+                  title="Page Not Found | JobAlert"
+                  description="The requested page could not be found on JobAlert."
+                  canonicalPath="/404"
+                  noindex={true}
+                />
+                <h1 className="text-3xl font-extrabold text-[#0F1C30] mb-3">404 — Page Not Found</h1>
+                <p className="text-sm text-[#5B6880] mb-6">
+                  This page has been removed or the URL does not exist.
+                </p>
+                <Link
+                  to="/"
+                  className="inline-flex items-center gap-2 bg-[#1A3C6E] text-white font-semibold text-sm px-5 py-2.5 rounded-xl hover:bg-[#FF7A00] transition-colors"
+                >
+                  Back to Home
+                </Link>
+              </div>
+            }
+          />
         </Routes>
       </main>
 

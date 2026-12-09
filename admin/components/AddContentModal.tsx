@@ -5,7 +5,7 @@ import { Category, State, ExamStatus, JobTag } from '@/lib/types'
 import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
 import { Search, Send, FileText, Bell, X, Plus, Trash2, Link, AlertTriangle } from 'lucide-react'
-import { detectMalformedTable, calculateAutoDeleteDate, computeExamStatus, ensureValidMarkdownTable } from '@/lib/utils'
+import { detectMalformedTable, computeExamStatus, ensureValidMarkdownTable } from '@/lib/utils'
 import { formatToIsoDate } from '@/lib/formatters'
 import PdfAiExtractor, { ExtractedPdfData } from '@/components/exams/PdfAiExtractor'
 
@@ -158,7 +158,6 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
     description: '',
     application_start: '',
     application_end: '',
-    auto_delete_at: '',
     exam_date: '',
     status: 'upcoming' as ExamStatus,
     is_all_india: false,
@@ -242,7 +241,7 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
     setTagInput('')
     setExamForm({
       title: '', slug: '', category_id: '', description: '',
-      application_start: '', application_end: '', auto_delete_at: '',
+      application_start: '', application_end: '',
       exam_date: '', status: 'upcoming', is_all_india: false,
     })
     setExamLinks([])
@@ -267,10 +266,6 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
     setExamForm(f => {
       const updated = { ...f, [field]: value }
       if (field === 'application_end' && typeof value === 'string') {
-        const computedDeleteDate = calculateAutoDeleteDate(value, 10)
-        if (computedDeleteDate) {
-          updated.auto_delete_at = computedDeleteDate
-        }
         updated.status = computeExamStatus(updated.application_start, value, updated.status)
       }
       if (field === 'application_start' && typeof value === 'string') {
@@ -332,7 +327,6 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
     const appEndVal = formatToIsoDate(extracted.application_end) || examForm.application_end
     const isAllIndia = extracted.is_all_india ?? examForm.is_all_india
 
-    const autoDeleteVal = calculateAutoDeleteDate(appEndVal, 10) || examForm.auto_delete_at
     const autoStatus = computeExamStatus(appStartVal, appEndVal, null)
 
     setExamForm(prev => ({
@@ -341,7 +335,6 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
       slug: slugify(titleVal),
       application_start: appStartVal,
       application_end: appEndVal,
-      auto_delete_at: autoDeleteVal,
       status: autoStatus,
       description: formattedDescription.trim() || prev.description,
       is_all_india: isAllIndia,
@@ -460,7 +453,6 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
       if (contentType === 'new_exam') {
         const appStartIso = formatToIsoDate(examForm.application_start)
         const appEndIso = notAnnouncedAppEnd ? null : formatToIsoDate(examForm.application_end)
-        const autoDeleteIso = formatToIsoDate(examForm.auto_delete_at) || (appEndIso ? calculateAutoDeleteDate(appEndIso, 10) : null)
         const examDateIso = formatToIsoDate(examForm.exam_date)
 
         // Build payload with only columns that exist in the DB schema
@@ -471,7 +463,7 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
           description: (examForm.description ?? '').replace(/\\n/g, '\n').replace(/\r\n/g, '\n') || null,
           status: examForm.status,
           application_end: appEndIso,
-          auto_delete_at: autoDeleteIso,
+          auto_delete_at: null,
           // These are set to null — AI-extracted fields saved in description instead
           department: null,
           qualification: null,
@@ -730,17 +722,6 @@ export default function AddContentModal({ open, onClose, onSuccess }: AddContent
                       />
                       <span>Not yet announced</span>
                     </label>
-                  </Field>
-                  {/* Auto Delete Date */}
-                  <Field label="Auto Delete Date (10 Days Post Deadline)">
-                    <input
-                      type="text"
-                      className={INPUT_CLS}
-                      value={examForm.auto_delete_at}
-                      onChange={e => setExamField('auto_delete_at', e.target.value)}
-                      placeholder="e.g. 2026-09-04 or 04 Sep 2026"
-                    />
-                    <p className="text-[11px] text-[#5B6880] mt-1">Auto-calculated: 10 days after last date. Post is automatically deleted on this date.</p>
                   </Field>
                 </div>
 

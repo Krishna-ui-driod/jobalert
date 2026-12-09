@@ -27,8 +27,8 @@ function loadEnv() {
 
 loadEnv();
 
-const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://frxkrxptwmrluhnsbepm.supabase.co';
-const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZyeGtyeHB0d21ybHVobnNiZXBtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUyMjA5MjMsImV4cCI6MjEwMDc5NjkyM30.xitW1ius8Rzu44D_M1kY2kQemJ9F5xiqaRpaGtFkMNU';
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://ryxzetvfydtpaoqhhxdu.supabase.co';
+const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_tw6MSpn5uUTHa51YBZvjew_Ux_CUU2x';
 const BASE_URL = 'https://jobalety.me';
 const SITE_NAME = 'JobAlert';
 
@@ -202,11 +202,12 @@ function renderFooter() {
 }
 
 // ── HTML Document Assembler ───────────────────────────────────────────────────
-function assembleHtml(baseTemplate, { title, description, canonicalUrl, jsonLd, bodyContent }) {
+function assembleHtml(baseTemplate, { title, description, canonicalUrl, jsonLd, bodyContent, noindex = false }) {
   let output = baseTemplate;
 
   // Remove existing injected canonical, og, twitter, and ld+json tags
   output = output.replace(/<link\s+rel="canonical"[^>]*>/gi, '');
+  output = output.replace(/<meta\s+name="robots"[^>]*>/gi, '');
   output = output.replace(/<meta\s+property="og:[^>]*>/gi, '');
   output = output.replace(/<meta\s+name="twitter:[^>]*>/gi, '');
   output = output.replace(/<script\s+type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/gi, '');
@@ -221,12 +222,14 @@ function assembleHtml(baseTemplate, { title, description, canonicalUrl, jsonLd, 
     output = output.replace('</head>', `  <meta name="description" content="${escapeQuotes(description)}">\n</head>`);
   }
 
-  // Canonical & OG tags
+  // Canonical, Robots & OG tags
+  const robotsContent = noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
   const metaTags = `
-  <link rel="canonical" href="${canonicalUrl}" />
+  ${!noindex && canonicalUrl ? `<link rel="canonical" href="${canonicalUrl}" />` : ''}
+  <meta name="robots" content="${robotsContent}" />
   <meta property="og:title" content="${escapeQuotes(title)}" />
   <meta property="og:description" content="${escapeQuotes(description)}" />
-  <meta property="og:url" content="${canonicalUrl}" />
+  ${canonicalUrl ? `<meta property="og:url" content="${canonicalUrl}" />` : ''}
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${escapeQuotes(title)}" />
@@ -272,6 +275,19 @@ function cleanPlainText(str, maxLength = 160) {
     return plain.slice(0, maxLength).trim() + '...';
   }
   return plain;
+}
+
+function isExamExpired(exam) {
+  if (!exam) return false;
+  if (exam.status === 'closed') return true;
+  if (exam.application_end && String(exam.application_end).trim()) {
+    const end = new Date(exam.application_end);
+    if (!isNaN(end.getTime())) {
+      end.setHours(23, 59, 59, 999);
+      if (Date.now() > end.getTime()) return true;
+    }
+  }
+  return false;
 }
 
 // ── Formatters ────────────────────────────────────────────────────────────────
@@ -434,6 +450,7 @@ function renderExamCard(exam) {
   const vacancies = exam.vacancy_count ? `${exam.vacancy_count.toLocaleString('en-IN')} Posts` : 'Various Posts';
   const lastDate = formatDate(exam.application_end);
   const cleanTitle = cleanPlainText(exam.title, 32);
+  const expired = isExamExpired(exam);
 
   return `
     <article class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
@@ -442,8 +459,8 @@ function renderExamCard(exam) {
           <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100">
             ${exam.department || 'Govt Organization'}
           </span>
-          <span class="text-xs font-medium px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-100">
-            ${exam.status === 'active' ? 'Active' : exam.status}
+          <span class="text-xs font-medium px-2 py-0.5 rounded ${expired ? 'bg-red-100 text-red-700 border border-red-200 font-bold' : 'bg-emerald-50 text-emerald-700 border border-emerald-100'}">
+            ${expired ? 'Expired' : (exam.status === 'active' ? 'Active' : exam.status)}
           </span>
         </div>
         <div class="text-lg font-bold text-gray-900 mb-2 leading-snug">
@@ -482,6 +499,7 @@ function renderExamPage(exam, relatedExams) {
   const startDate = formatDate(exam.application_start);
   const endDate = formatDate(exam.application_end);
   const examDate = formatDate(exam.exam_date);
+  const expired = isExamExpired(exam);
   const cleanSummary = cleanPlainText(exam.description, 260) || `${exam.title} notification released. Candidates meeting the eligibility criteria can apply online before ${endDate}. Check vacancies, qualification, selection process, and direct application link below.`;
 
   return `
@@ -495,18 +513,28 @@ function renderExamPage(exam, relatedExams) {
       </ol>
     </nav>
 
+    ${expired ? `
+      <div class="mb-6 bg-red-50 border border-red-200 text-red-900 rounded-xl px-4 py-3 flex items-center gap-3 shadow-sm">
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-600 text-white uppercase tracking-wide shrink-0">Expired</span>
+        <span class="text-xs sm:text-sm font-medium">The application deadline for this notification has passed${exam.application_end ? ` (${endDate})` : ''}. Kept archived for reference.</span>
+      </div>
+    ` : ''}
+
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
       <!-- Main Content Column -->
       <article class="lg:col-span-2 space-y-8">
         <!-- Header Card -->
         <div class="bg-white rounded-2xl border border-gray-200 p-6 md:p-8 shadow-sm">
           <div class="flex flex-wrap items-center gap-2 mb-4">
+            ${expired ? '<span class="px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200 uppercase">Expired</span>' : ''}
             <span class="px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100">
               ${exam.department || 'Government Recruitment'}
             </span>
-            <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">
-              Status: ${exam.status ? exam.status.toUpperCase() : 'ACTIVE'}
-            </span>
+            ${!expired ? `
+              <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">
+                Status: ${exam.status ? exam.status.toUpperCase() : 'ACTIVE'}
+              </span>
+            ` : ''}
             ${exam.is_all_india ? '<span class="px-3 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-100">All India</span>' : ''}
           </div>
 
@@ -794,8 +822,7 @@ async function runPrerender() {
     if (examsRes.error) {
       console.warn('⚠️ Supabase error fetching exams:', examsRes.error.message);
     } else if (examsRes.data) {
-      const now = new Date();
-      exams = examsRes.data.filter(e => !e.auto_delete_at || new Date(e.auto_delete_at) >= now);
+      exams = examsRes.data;
       console.log(`✅ Loaded ${exams.length} active exams.`);
     }
 
@@ -809,28 +836,30 @@ async function runPrerender() {
     console.error('❌ Error connecting to Supabase:', err);
   }
 
-  // Helper to write static file
+  // Helper to write static file as flat .html for clean non-trailing-slash URLs on Netlify
   function writePage(routePath, html) {
-    let cleanPath = routePath.replace(/^\//, '');
-    let targetDir = distDir;
+    let cleanPath = routePath.replace(/^\/+|\/+$/g, '');
     let targetFile = path.join(distDir, 'index.html');
 
     if (cleanPath && cleanPath !== '') {
-      targetDir = path.join(distDir, cleanPath);
-      if (!fs.existsSync(targetDir)) {
-        fs.mkdirSync(targetDir, { recursive: true });
+      targetFile = path.join(distDir, `${cleanPath}.html`);
+      const parentDir = path.dirname(targetFile);
+      if (!fs.existsSync(parentDir)) {
+        fs.mkdirSync(parentDir, { recursive: true });
       }
-      targetFile = path.join(targetDir, 'index.html');
     }
 
     fs.writeFileSync(targetFile, html, 'utf8');
   }
 
+  const activeExams = exams.filter(e => !isExamExpired(e));
+  console.log(`📌 Active (non-expired) exams: ${activeExams.length} | Archived/Expired: ${exams.length - activeExams.length}`);
+
   let generatedCount = 0;
 
   // 1. Prerender Homepage
   console.log('⚙️ Prerendering Homepage (/)');
-  const homeBody = renderHomePage(exams, categories);
+  const homeBody = renderHomePage(activeExams, categories);
   const homeHtml = assembleHtml(baseTemplate, {
     title: 'Govt Jobs & Exam Notifications 2026: Latest Alerts | JobAlert',
     description: 'Free, fast, and verified government job notifications in India. Apply for UPSC, SSC, Banking, Railways, Defence, and State PSC vacancies.',
@@ -891,7 +920,7 @@ async function runPrerender() {
       title: sec.title,
       headline: sec.headline,
       description: sec.description,
-      exams
+      exams: activeExams
     });
     const secHtml = assembleHtml(baseTemplate, {
       title: sec.title,
@@ -919,7 +948,7 @@ async function runPrerender() {
   for (const cat of categories) {
     if (!cat.slug) continue;
     const catSlug = cat.slug.toLowerCase();
-    const catExams = exams.filter(e => {
+    const catExams = activeExams.filter(e => {
       if (e.category_id === cat.id) return true;
       const title = (e.title || '').toLowerCase();
       const dept = (e.department || '').toLowerCase();
@@ -941,7 +970,7 @@ async function runPrerender() {
       return false;
     });
     console.log(`⚙️ Prerendering Category (/category/${cat.slug}) [${catExams.length} exams]`);
-    const catBody = renderCategoryPage(cat, catExams.length > 0 ? catExams : exams.slice(0, 6));
+    const catBody = renderCategoryPage(cat, catExams.length > 0 ? catExams : activeExams.slice(0, 6));
     const catHtml = assembleHtml(baseTemplate, {
       title: `${cat.name} Government Jobs & Recruitment 2026 | JobAlert`,
       description: cat.description || `Find all latest and upcoming recruitment notifications, exam schedules, and vacancies under ${cat.name}.`,
@@ -1011,7 +1040,7 @@ async function runPrerender() {
         </ul>
         <h2 class="text-xl font-bold text-gray-900 mb-4">Live Exam Listings</h2>
         <ul class="list-disc list-inside space-y-1">
-          ${exams.map(e => `<li><a href="/exam/${e.slug}" class="text-blue-600 underline">${e.title}</a></li>`).join('')}
+          ${activeExams.map(e => `<li><a href="/exam/${e.slug}" class="text-blue-600 underline">${e.title}</a></li>`).join('')}
         </ul>
       `
     }
@@ -1030,14 +1059,14 @@ async function runPrerender() {
     generatedCount++;
   }
 
-  // 6. Prerender All Individual Exam Pages (/exam/[slug])
+  // 6. Prerender All Individual Exam Pages (/exam/[slug]) — includes archived/expired with Expired badge
   console.log(`\n⚙️ Prerendering ${exams.length} Individual Exam Pages (/exam/[slug])...`);
   for (let i = 0; i < exams.length; i++) {
     const exam = exams[i];
     if (!exam.slug) continue;
 
-    // Pick 4 related exams
-    const related = exams.filter(e => e.id !== exam.id).slice(0, 4);
+    // Pick 4 related active exams
+    const related = activeExams.filter(e => e.id !== exam.id).slice(0, 4);
 
     const examBody = renderExamPage(exam, related);
     const examTitle = `${exam.title} Notification — Apply Online, Dates, Eligibility | JobAlert`;
@@ -1076,6 +1105,30 @@ async function runPrerender() {
     writePage(`/exam/${exam.slug}`, examHtml);
     generatedCount++;
   }
+
+  // 7. Prerender 404.html (for deleted or nonexistent URLs — prevents Soft 404s)
+  console.log('⚙️ Generating 404.html');
+  const notFoundHtml = assembleHtml(baseTemplate, {
+    title: '404 — Page Not Found | JobAlert',
+    description: 'This job alert or page has been removed or does not exist.',
+    canonicalUrl: '',
+    noindex: true,
+    bodyContent: `
+      <div class="max-w-2xl mx-auto py-16 text-center bg-white rounded-2xl border border-gray-200 p-8 shadow-sm">
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200 mb-4">HTTP 404 / Removed</span>
+        <h1 class="text-2xl md:text-3xl font-extrabold text-gray-900 mb-3">Page Not Found or Removed</h1>
+        <p class="text-sm text-gray-600 mb-6">
+          The exam listing or page you requested has been removed or does not exist. Browse active government job notifications below.
+        </p>
+        <div class="flex flex-wrap justify-center gap-3">
+          <a href="/" class="px-5 py-2.5 rounded-xl bg-[#1A3C6E] hover:bg-[#FF7A00] text-white font-semibold text-sm transition-colors">Go to Homepage</a>
+          <a href="/latest-jobs" class="px-5 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold text-sm transition-colors">Browse Latest Jobs</a>
+        </div>
+      </div>
+    `
+  });
+  writePage('/404', notFoundHtml);
+  generatedCount++;
 
   console.log('\n======================================================');
   console.log(`🎉 Prerendering complete! Generated ${generatedCount} static HTML pages.`);

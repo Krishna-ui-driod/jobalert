@@ -3,8 +3,12 @@ https://www.jobalety.me/*  https://jobalety.me/:splat  301!
 http://www.jobalety.me/*   https://jobalety.me/:splat  301!
 http://jobalety.me/*       https://jobalety.me/:splat  301!
 
-/sitemap.xml         /sitemap.xml         200!
-/robots.txt          /robots.txt          200!
-/google*.html        /google*.html        200!
-/sw.js               /sw.js               200!
-/*                   /index.html          200
+/about-us             /about               301!
+/contact-us           /contact             301!
+/privacy              /privacy-policy      301!
+/terms                /terms-of-use        301!
+/sitemap.xml          /sitemap.xml         200!
+/robots.txt           /robots.txt          200!
+/google*.html         /google*.html        200!
+/sw.js                /sw.js               200!
+/*                    /404.html            404

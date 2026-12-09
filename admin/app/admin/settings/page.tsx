@@ -5,7 +5,6 @@ import { Shield, Database, Globe } from 'lucide-react'
 import SocialLinksForm from './SocialLinksForm'
 import GeminiKeyForm from './GeminiKeyForm'
 import TelegramKeyForm from './TelegramKeyForm'
-import AutoDeleteForm from './AutoDeleteForm'
 
 export const metadata = { title: 'Settings — JobAlert Admin' }
 
@@ -27,9 +26,6 @@ export default async function SettingsPage() {
 
         {/* Telegram Broadcast Settings */}
         <TelegramKeyForm />
-
-        {/* Auto-Delete Expired Posts */}
-        <AutoDeleteForm />
 
         {/* Social Links Config */}
         <SocialLinksForm initialData={siteSettings} />

@@ -25,8 +25,8 @@ function loadEnv() {
 
 loadEnv();
 
-const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://frxkrxptwmrluhnsbepm.supabase.co';
-const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZyeGtyeHB0d21ybHVobnNiZXBtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUyMjA5MjMsImV4cCI6MjEwMDc5NjkyM30.xitW1ius8Rzu44D_M1kY2kQemJ9F5xiqaRpaGtFkMNU';
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://ryxzetvfydtpaoqhhxdu.supabase.co';
+const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_tw6MSpn5uUTHa51YBZvjew_Ux_CUU2x';
 const BASE_URL = 'https://jobalety.me';
 
 const STATIC_ROUTES = [
@@ -54,20 +54,27 @@ async function generateSitemap() {
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const { data: exams, error } = await supabase
       .from('exams')
-      .select('slug, updated_at, created_at, auto_delete_at')
+      .select('slug, status, application_end, updated_at, created_at')
       .order('created_at', { ascending: false });
 
     if (error) {
       console.warn('[Sitemap Generator] Supabase error fetching exams:', error.message);
     } else if (exams && exams.length > 0) {
-      const now = new Date();
+      const now = Date.now();
       const activeExams = exams.filter((e) => {
         if (!e.slug) return false;
-        if (e.auto_delete_at && new Date(e.auto_delete_at) < now) return false;
+        if (e.status === 'closed') return false;
+        if (e.application_end && String(e.application_end).trim()) {
+          const end = new Date(e.application_end);
+          if (!isNaN(end.getTime())) {
+            end.setHours(23, 59, 59, 999);
+            if (now > end.getTime()) return false;
+          }
+        }
         return true;
       });
 
-      console.log(`[Sitemap Generator] Found ${activeExams.length} active exams in database.`);
+      console.log(`[Sitemap Generator] Found ${activeExams.length} active (non-expired) exams out of ${exams.length} total.`);
 
       examUrls = activeExams.map((exam) => {
         let lastmod = today;
